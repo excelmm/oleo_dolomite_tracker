@@ -469,10 +469,8 @@ kbd{display:inline-block}.hotkey{display:flex;gap:9px;align-items:center;justify
  #table .listrow .nameCell,#table .mline>:first-child{position:sticky!important;width:100%}
 }
 .colGrip{position:absolute;right:0;top:0;bottom:0;width:11px;z-index:3;cursor:col-resize;touch-action:none;user-select:none;outline:none}
-.colGrip::after{content:"";position:absolute;right:2px;top:50%;transform:translateY(-50%);height:18px;width:2px;border-radius:2px;background:#b8c4d5}
 .month .colGrip{width:7px}
-.month .colGrip::after{right:0;background:transparent}
-.colGrip:hover::after,.colGrip:focus-visible::after,.colGrip.sizing::after{height:100%;width:3px;background:var(--blue)}
+.thead :has(>.colGrip:focus-visible){color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 body.sizing,body.sizing *{cursor:col-resize!important;user-select:none}
 .cal .shortLabel,#table.shortMonths .cal .longLabel{display:none}
 #table.shortMonths .cal .shortLabel{display:inline}
@@ -852,7 +850,7 @@ function makeDivider(cell,key,label,tab=0){
  grip.setAttribute('role','separator')
  grip.setAttribute('aria-orientation','vertical')
  grip.setAttribute('aria-label','Resize '+label)
- grip.title='Drag to resize '+label+'. Double-click to reset.'
+ grip.setAttribute('aria-description','Drag or use the arrow keys to resize. Double-click or press Home to reset.')
  cell.append(grip)
  return grip
 }
@@ -954,7 +952,7 @@ function startResize(ev,grip){
  drag={column:true,id:ev.pointerId,track:grip,start:ev.clientX,width:columnSpec(grip).value,
   factor,offset,initial:{...layout.values},scroll:scr.scrollLeft}
  grip.setPointerCapture(ev.pointerId)
- grip.classList.add('sizing');document.body.classList.add('sizing')
+ document.body.classList.add('sizing')
 }
 function sizeMotion(e){
  const a=drag,dx=e.clientX-a.start
@@ -964,7 +962,6 @@ function sizeMotion(e){
  showTip(Math.round(columnSpec(a.track).value)+' px'+(a.track.dataset.column==='period'?' per month':''),e.clientX,e.clientY)
 }
 function endResize(a,cancel){
- a.track.classList.remove('sizing')
  document.body.classList.remove('sizing')
  if(!a.moved)return
  if(cancel){
