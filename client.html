@@ -435,6 +435,23 @@ kbd{display:inline-block}.hotkey{display:flex;gap:9px;align-items:center;justify
  .toolbar .tool,.toolbar .square,#compactRows{width:27px}
  .toolbar .search{margin-right:0;min-width:57px}
 }
+/* Row handles stay on the left so dragging a bar only changes dates. */
+#table .row[data-id]:not(#newRow) .nameCell{padding-left:3px}
+#table .group .freeze{padding-left:3px;gap:3px}
+.rowGrip{width:22px;height:100%;max-height:30px;flex:none;color:#7b899f;cursor:grab;touch-action:none;user-select:none;border-radius:4px}
+.rowGrip::before{content:"";width:10px;height:15px;background:radial-gradient(circle,currentColor 1.35px,transparent 1.55px) 0 0 / 5px 5px}
+.rowGrip:hover,.rowGrip:focus-visible,.row.orderSource .rowGrip{color:var(--blue);background:#e1e9ff}
+#table .row.orderSource,#table .row.orderSource .freeze{background:#edf2ff}
+#orderLine{position:fixed;pointer-events:none;background:var(--blue);height:2px;z-index:25;transform:translateY(-1px);box-shadow:0 0 0 1px #fff9}
+#orderLine:before{content:"";position:absolute;background:var(--blue);width:8px;height:8px;top:-3px;border-radius:50%}
+#tip.orderTip{max-width:min(320px,70vw);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#menu .moveHeading{font-size:.86rem;color:var(--muted);font-weight:600;padding:7px 10px}
+#menu hr{border:0;border-top:1px solid var(--rule);margin:4px 5px}
+#menu button:disabled{cursor:default}
+@media(max-width:700px){
+ #table.timeline .rowGrip{width:20px}
+ #table.timeline .group .freeze{gap:1px}
+}
 </style>
 </head><body>
 <header class="mainHead" inert>
@@ -488,6 +505,7 @@ kbd{display:inline-block}.hotkey{display:flex;gap:9px;align-items:center;justify
  </section>
 </main>
 <datalist id="picSuggestions"></datalist>
+<div id="orderLine" aria-hidden="true" hidden></div>
 <div id="tip" hidden></div>
 <div id="menu" hidden></div>
 <div id="toast" role="status" hidden></div>
@@ -784,12 +802,12 @@ function taskRow(t){
  const adding=t===draft, name=esc(t.name||'new task')
  const title=adding?`<input id="newName" maxlength="800" placeholder="Task name" autocomplete="off" aria-label="New task name" value="${esc(t.name)}">`:`<button class="ttl" data-rename="${t.id}" title="${name}" aria-label="Rename task, ${name}">${name}</button><button class="detailsBtn" data-edit="${t.id}" title="Open task details" aria-label="Open details for ${name}">${icon('details')}</button>`
  const pic=adding?picInput(t):`<button data-pic title="${esc(t.owner||'Assign PICs')}" aria-label="Edit PICs for ${name}, ${esc(t.owner||'unassigned')}"><span class="${t.owner?'':'muted'}">${esc(t.owner||'Assign')}</span></button>`
- const cells=`<div class="nameCell">${title}</div><div class="picCell">${pic}</div>
+ const cells=`<div class="nameCell">${adding?'':rowHandle(t,'task')}${title}</div><div class="picCell">${pic}</div>
  <button class="urgCell" data-urg="${t.level}" aria-label="Urgency for ${name}, ${t.level}" title="Change urgency">${urgencyIcon(t.level)}${t.level}</button>
  <button class="statusCell" data-st="${t.status}" aria-label="Status for ${name}, ${t.status}" title="Change status">${stateIcon(t.status)}${t.status}</button>${dateBtn(t,'s')}${dateBtn(t,'e')}`
  const tag=adding?' id="newRow"':''
- if(view==='list')return `<div${tag} class="row listrow" data-id="${t.id}">${cells}<button data-edit="${t.id}" class="duration" ${adding?'disabled':''}>${t.s==null?'—':(t.e-t.s+1)+' mo'}</button></div>`
- return `<div${tag} class="row" data-id="${t.id}"><div class="freeze">${cells}</div><div class="timeline track${t.s==null?' draw':''}">${bar(t)}</div></div>`
+ if(view==='list')return `<div${tag} class="row listrow" data-id="${t.id}"${adding?'':' data-section="'+t.g+'"'}>${cells}<button data-edit="${t.id}" class="duration" ${adding?'disabled':''}>${t.s==null?'—':(t.e-t.s+1)+' mo'}</button></div>`
+ return `<div${tag} class="row" data-id="${t.id}"${adding?'':' data-section="'+t.g+'"'}><div class="freeze">${cells}</div><div class="timeline track${t.s==null?' draw':''}">${bar(t)}</div></div>`
 }
 function draftRow(){
  const groups=optGroups()
@@ -805,7 +823,7 @@ function groupRow(g,tasks,fold){
  const due=tasks.filter(t=>t.s!=null)
  let sum=''
  if(due.length)sum=`<button type="button" class="summary" aria-label="Shift dates in ${esc(g.name)}" data-move="${g.id}" title="Shift dates for ${esc(g.name)}" style="${pos(Math.min(...due.map(t=>t.s)),Math.max(...due.map(t=>t.e)))}"></button>`
- return `<div class="row group"><div class="freeze"><button data-fold="${g.id}" class="groupName" aria-expanded="${!fold}">${icon(fold?'right':'down')}<span class="ell">${esc(g.name)}</span><span class="count">${tasks.length}</span></button><div class="groupTools"><button data-move="${g.id}" class="square" title="Shift dates for this workstream" aria-label="Shift ${esc(g.name)} dates">${icon('shift')}</button><button data-new="${g.id}" class="square" title="Add task to ${esc(g.name)}" aria-label="Add task to ${esc(g.name)}">${icon('plus')}</button></div></div>${view==='timeline'?'<div class="timeline">'+sum+'</div>':''}</div>`
+ return `<div class="row group" data-section="${g.id}"><div class="freeze">${rowHandle(g,'workstream')}<button data-fold="${g.id}" class="groupName" aria-expanded="${!fold}">${icon(fold?'right':'down')}<span class="ell">${esc(g.name)}</span><span class="count">${tasks.length}</span></button><div class="groupTools"><button data-move="${g.id}" class="square" title="Shift dates for this workstream" aria-label="Shift ${esc(g.name)} dates">${icon('shift')}</button><button data-new="${g.id}" class="square" title="Add task to ${esc(g.name)}" aria-label="Add task to ${esc(g.name)}">${icon('plus')}</button></div></div>${view==='timeline'?'<div class="timeline">'+sum+'</div>':''}</div>`
 }
 function schedule(){
  filtered=plan.tasks.filter(accepts)
@@ -849,7 +867,7 @@ function milestoneView(){
 }
 function foot(){
  const date=closeDate()
- let h=view==='timeline'?`<span class="line hint">${icon('cursor')} Drag bars to move <b>·</b> Drag edges to resize</span>`:view==='list'?'<span class="line hint">Click a name to rename it · Use the button beside it for details</span>':'<span class="line hint">Linked dates follow the task finish month</span>'
+ let h=view==='timeline'?`<span class="line hint">${icon('cursor')} Drag dots to reorder <b>·</b> Drag bars to move dates <b>·</b> Drag edges to resize</span>`:view==='list'?'<span class="line hint">Drag dots to reorder · Click a name to rename it</span>':'<span class="line hint">Linked dates follow the task finish month</span>'
  if(view==='timeline'||view==='list')h+=`<span class="line">${filtered.length} ${filtered.length===1?'task':'tasks'} in view</span>`
  if(mil(plan.close))h+=`<button data-me="${plan.close}" class="line" title="Edit closing milestone"><b class="marker"></b> Working close <strong>${stamp(date)}</strong></button>`
  $('#foot').innerHTML=h
@@ -866,6 +884,7 @@ function moveLabels(){
  for(const el of $$('.drawhint'))el.style.left=px(x+10)
 }
 function render(fit=false,centre=null){
+ if(drag?.order)drop(true)
  hideTip();stats()
  const active=document.activeElement
  const rename=active.matches('.nameEdit')?{id:active.closest('[data-id]').dataset.id,value:active.value,start:active.selectionStart,end:active.selectionEnd}:null
@@ -936,6 +955,7 @@ function popup(anchor,html,fn,wide=false){
  const el=dialog.open?dialog:document.body
  if(menu.parentElement!==el)el.appendChild(menu)
  const r=anchor.getBoundingClientRect()
+ menu.dataset.order=anchor.dataset.order||''
  menu.className=wide?'wide':'';menu.innerHTML=html;menu.hidden=false
  const a=menu.getBoundingClientRect()
  menu.style.left=Math.max(8,Math.min(r.left,innerWidth-a.width-10))+'px'
@@ -1124,8 +1144,146 @@ table.addEventListener('keydown',e=>{
 function passTime(t,s,e){
  return Math.max(minM,Math.min(maxM,t))
 }
+function rowHandle(entry,kind){
+ const hint='Drag to reorder or click for move options'
+ return '<button type="button" class="rowGrip" data-order="'+entry.id+'" aria-label="Move '+kind+', '+esc(entry.name)+'" title="'+hint+'"></button>'
+}
+
+// The schedule displays tasks in array order within each workstream.
+// A task dropped on a workstream header goes to the start of that section.
+function moveEntry(id,target,after=false){
+ const section=group(id),entry=section||task(id)
+ const dest=group(target)||task(target)
+ if(!entry||!dest||entry===dest)return
+ const gid=dest.g||dest.id
+ const order=section?plan.groups:plan.tasks
+ const peers=section?order:order.filter(t=>t.g===gid)
+ const others=peers.filter(item=>item!==entry)
+ const at=section||dest.g?others.indexOf(dest)+Number(after):after?others.length:0
+ if(at===peers.indexOf(entry))return
+ change(section?'Workstream moved':gid===entry.g?'Task reordered':'Moved to '+group(gid).name,()=>{
+  order.splice(order.indexOf(entry),1)
+  const before=others[at],prev=others[at-1]
+  order.splice(before?order.indexOf(before):prev?order.indexOf(prev)+1:order.length,0,entry)
+  if(!section){
+   entry.g=gid
+   folded.delete(gid)
+   if(!accepts(entry))clearFilters()
+  }
+ })
+ const handle=table.querySelector('[data-order="'+id+'"]')
+ if(!handle)return
+ const row=handle.closest('.row')
+ revealRow(row)
+ handle.focus({preventScroll:true})
+ row.classList.add('target')
+ setTimeout(()=>row.classList.remove('target'),1300)
+}
+function rowMoves(id){
+ const entry=task(id)
+ const peers=entry?filtered.filter(t=>t.g===entry.g).map(t=>t.id):$$('#table .row.group').map(r=>r.dataset.section)
+ const i=peers.indexOf(id)
+ return [
+  ['Move up',peers[i-1],false],
+  ['Move down',peers[i+1],true],
+  ['Move to top',peers[0],false],
+  ['Move to bottom',peers[peers.length-1],true]
+ ]
+}
+function rowMenu(handle){
+ const id=handle.dataset.order,t=task(id),choices=rowMoves(id)
+ let html=choices.map(([label,ref],i)=>'<button data-pick="'+i+'"'+(!ref||ref===id?' disabled':'')+'>'+label+'</button>').join('')
+ if(t&&plan.groups.length>1)html+='<hr>'+item('group','Move to workstream…')
+ popup(handle,html,key=>{
+  if(key==='group'){
+   const items=plan.groups.filter(g=>g.id!==t.g).map(g=>item(g.id,g.name)).join('')
+   popup(handle,'<div class="moveHeading">Move to end of workstream</div>'+items,gid=>moveEntry(id,gid,true),true)
+   menu.querySelector('button').focus({preventScroll:true})
+  }else{
+   const [,ref,after]=choices[key]
+   moveEntry(id,ref,after)
+  }
+ })
+ menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true})
+}
+
+function startOrder(ev,handle){
+ table.querySelector('.nameEdit:focus,.picEdit:focus')?.blur()
+ if(!handle.isConnected)return
+ ev.preventDefault();hideTip();closeMenu()
+ delete handle.dataset.dragged
+ const id=handle.dataset.order
+ drag={id:ev.pointerId,order:id,section:!!group(id),row:handle.closest('.row'),track:handle,x:ev.clientX,y:ev.clientY}
+ handle.setPointerCapture(ev.pointerId)
+}
+function orderMotion(ev){
+ const a=drag
+ if(!a.moved){
+  if(Math.hypot(ev.clientX-a.x,ev.clientY-a.y)<5)return
+  a.moved=true
+  a.track.dataset.dragged='1'
+  a.row.classList.add('orderSource')
+  document.body.classList.add('dragging')
+  tip.classList.add('orderTip')
+  a.auto=setInterval(()=>{
+   if(!a.scrollBy||drag!==a)return
+   const y=scr.scrollTop
+   scr.scrollTop+=a.scrollBy
+   if(y!==scr.scrollTop)orderTarget(a)
+  },24)
+ }
+ a.x=ev.clientX;a.y=ev.clientY
+ orderTarget(a)
+}
+function orderTarget(a){
+ const box=scr.getBoundingClientRect(),line=$('#orderLine'),{x,y}=a
+ const top=box.top+table.querySelector('.thead').offsetHeight,bottom=box.top+scr.clientHeight
+ a.dest=null;a.scrollBy=0;line.hidden=true;hideTip()
+ if(x<box.left||x>box.left+scr.clientWidth||y<box.top||y>box.bottom)return
+ a.scrollBy=y<top+24?-10:y>bottom-24?10:0
+ const hit=document.elementFromPoint(x,Math.max(top+1,Math.min(y,bottom-1)))
+ let row=hit?.closest('#table .row[data-section]')
+ if(!row&&hit?.closest('#scroller')){
+  const last=table.querySelectorAll('.row[data-section]')
+  const tail=last[last.length-1]
+  if(tail&&y>=tail.getBoundingClientRect().bottom)row=tail
+ }
+ if(!row)return
+ let target=row.dataset.id||row.dataset.section
+ const rect=row.getBoundingClientRect()
+ const offset=y-rect.top-rect.height/2
+ // Dropping on a neighbouring handle should swap the two rows.
+ const onGrip=rect.height>43&&hit?.closest('.rowGrip')
+ const downward=!!(a.row.compareDocumentPosition(row)&Node.DOCUMENT_POSITION_FOLLOWING)
+ let after=!!row.dataset.id&&(onGrip||Math.abs(offset)<3?downward:offset>0)
+ if(a.section){
+  target=row.dataset.section
+  after=plan.groups.indexOf(group(target))>plan.groups.indexOf(group(a.order))
+  const block=table.querySelectorAll('[data-section="'+target+'"]')
+  row=block[after?block.length-1:0]
+ }
+ if(target===a.order)return
+ const boundary=row.getBoundingClientRect()
+ a.dest={target,after}
+ line.style.left=box.left+'px'
+ line.style.width=scr.clientWidth+'px'
+ line.style.top=Math.min(bottom-1,Math.max(top+1,after?boundary.bottom:boundary.top))+'px'
+ line.hidden=false
+ const label=a.section?(after?'After ':'Before ')+group(target).name:'Move to '+group(row.dataset.section).name
+ showTip(esc(label),x,y)
+}
+function finishOrder(a,cancel){
+ $('#orderLine').hidden=true
+ tip.classList.remove('orderTip')
+ a.row.classList.remove('orderSource')
+ if(!cancel&&a.dest)moveEntry(a.order,a.dest.target,a.dest.after)
+}
+
 function grab(ev){
- if(ev.button!==0||view!=='timeline'||drag)return
+ if(ev.button!==0||drag)return
+ const handle=ev.target.closest('[data-order]')
+ if(handle)return startOrder(ev,handle)
+ if(view!=='timeline')return
  const bar=ev.target.closest('[data-bar]'),track=ev.target.closest('.track')
  if(!track||(!bar&&!track.classList.contains('draw')))return
  if(!bar&&ev.pointerType==='touch')return
@@ -1146,6 +1304,7 @@ function grab(ev){
 }
 function motion(ev){
  if(!drag||drag.id!==ev.pointerId)return
+ if(drag.order)return orderMotion(ev)
  const a=drag,t=a.t,dx=ev.clientX-a.start+scr.scrollLeft-a.scroll
  if(!a.moved&&Math.abs(dx)<3&&!a.drawing)return
  a.moved=true;document.body.classList.add('dragging');document.body.classList.toggle('resize',!!a.edge)
@@ -1177,6 +1336,7 @@ function drop(cancel=false){
  clearInterval(a.auto)
  if(a.track.hasPointerCapture(a.id))a.track.releasePointerCapture(a.id)
  document.body.classList.remove('dragging','resize');hideTip()
+ if(a.order)return finishOrder(a,cancel)
  if(cancel){render();return}
  if(!a.moved&&!a.drawing){if(t===draft)$('#newName').focus({preventScroll:true});else editTask(t.id);return}
  if(t.s===a.s&&t.e===a.e){render();return}
@@ -1184,7 +1344,12 @@ function drop(cancel=false){
 }
 table.addEventListener('pointerdown',grab)
 document.addEventListener('pointermove',motion)
-document.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId)drop()})
+document.addEventListener('pointerup',e=>{
+ if(drag?.id!==e.pointerId)return
+ if(drag.order&&drag.moved)orderMotion(e)
+ drop()
+})
+table.addEventListener('lostpointercapture',e=>{if(drag?.order&&drag.id===e.pointerId)drop(true)})
 document.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)drop(true)})
 window.addEventListener('blur',()=>drop(true))
 table.onpointermove=e=>{
@@ -1196,6 +1361,13 @@ table.onpointermove=e=>{
 }
 table.onpointerleave=hideTip
 table.onkeydown=e=>{
+ const order=e.target.dataset.order
+ if(order&&e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+  e.preventDefault()
+  const [,ref,after]=rowMoves(order)[e.key==='ArrowUp'?0:1]
+  if(ref)moveEntry(order,ref,after)
+  return
+ }
  if(e.key==='F2'&&e.target.dataset.rename){e.preventDefault();e.target.click();return}
  const id=e.target.dataset.bar
  if(!id)return
@@ -1220,6 +1392,10 @@ table.onclick=e=>{
   return
  }
  const d=b.dataset,id=b.closest('[data-id]')?.dataset.id
+ if(d.order){
+  if(!e.detail||!d.dragged)rowMenu(b)
+  return
+ }
  if(d.rename)return editTaskName(b,task(d.rename))
  if(d.edit)return editTask(d.edit)
  if(d.me)return editMilestone(d.me)
@@ -1450,7 +1626,7 @@ function download(kind){
  if(kind==='xlsx')b=workbook()
  if(kind==='json')b=new Blob([JSON.stringify(plan,null,2)],{type:'application/json'})
  if(kind==='csv'){
-  const rows=[['Workstream','Task','PICs','Urgency','Status','Start','Finish','Details','Notes','Timing basis','Evidence'],...plan.tasks.map(t=>[group(t.g).name,t.name,t.owner,t.level,t.status,iso(t.s),iso(t.e),t.details,t.note,t.basis,t.refs])]
+  const rows=[['Workstream','Task','PICs','Urgency','Status','Start','Finish','Details','Notes','Timing basis','Evidence'],...plan.groups.flatMap(g=>plan.tasks.filter(t=>t.g===g.id)).map(t=>[group(t.g).name,t.name,t.owner,t.level,t.status,iso(t.s),iso(t.e),t.details,t.note,t.basis,t.refs])]
   b=new Blob(['\ufeff',rows.map(row=>row.map(v=>{let a=String(v??'');if(/^\s*[=+\-@]/.test(a))a="'"+a;return '"'+a.replaceAll('"','""')+'"'}).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
  }
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(plan.brand+' - '+plan.name).replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,115)+'.'+kind
@@ -1562,6 +1738,7 @@ function help(){
  <p><strong>Schedule a task</strong><br>Click a task name to rename it. Press Enter or click away to save, or Escape to cancel. Open task details with the button beside the name or by clicking the timeline bar. You can also click a date cell or draw a bar on an empty row. Click PICs, Urgency or Status to edit that cell.</p>
  <p><strong>Add a task</strong><br>Add task opens a row at the bottom. Use a workstream’s + to add within that section. Fill in the row and press Enter to save, or Escape to cancel. Leave the dates blank to schedule it later.</p>
  <p><strong>Change several dates</strong><br>Use Shift dates to choose the tasks. Completed tasks are excluded by default. Linked milestones follow task finish dates. Other tasks keep their own dates.</p>
+ <p><strong>Reorder rows</strong><br>Drag the six dots beside a task or workstream in the timeline or task list. Drop a task on a workstream heading to put it first. Click the dots for move options, or focus them and use Alt + Up or Down. Reordering preserves dates and linked milestones.</p>
  <p><strong>Row height</strong><br>Use Compact rows in the toolbar to switch between compact and standard spacing. The settings button beside it opens Plan settings.</p>
  <div class="hotkey">Search <kbd>/</kbd></div><div class="hotkey">Undo or redo <span><kbd>Ctrl Z</kbd> <kbd>Ctrl Y</kbd></span></div>
  <div class="hotkey">Focus mode <kbd>F</kbd></div><div class="hotkey">Cancel a drag <kbd>Esc</kbd></div>
@@ -1640,7 +1817,13 @@ document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.ta
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(drag){drop(true);return}
-  if(!menu.hidden){e.preventDefault();closeMenu();return}
+  if(!menu.hidden){
+   e.preventDefault()
+   const handle=menu.contains(document.activeElement)&&menu.dataset.order
+   closeMenu()
+   if(handle)table.querySelector('[data-order="'+handle+'"]')?.focus({preventScroll:true})
+   return
+  }
   if(dialog.open)return
   if(draft&&view!=='milestones'&&!e.target.closest('#query')){cancelDraft();return}
   if(focus)setFocus()
