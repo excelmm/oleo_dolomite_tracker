@@ -477,20 +477,31 @@ body.sizing,body.sizing *{cursor:col-resize!important;user-select:none}
 /* The second grid row belongs to its task, including when dragging or resizing. */
 #scroller:has(>#table.list){container-type:inline-size}
 #table.list .listrow[data-id]:has(>.taskText:not([hidden])){height:auto;grid-template-rows:calc(var(--row) - 1px) auto}
-.textToggle,.textGap{width:22px;flex:none}
+#table.list #newRow:has(>.taskText:not([hidden])){grid-template-rows:43px auto}
+.textToggle{width:22px;flex:none}
 .textToggle{height:100%;max-height:28px;color:var(--muted);border-radius:5px}
 .textToggle:hover,.textToggle[aria-expanded="true"]{color:var(--blue);background:var(--glow)}
 .textToggle[aria-expanded="true"] .ico{transform:rotate(90deg)}
 #table.list .textToggle[aria-expanded="true"]+.ttl{font-weight:600}
 .taskText{grid-column:1/-1;position:sticky;left:0;justify-self:start;width:100%;max-width:100cqi;min-width:0;display:grid;grid-template-columns:96px minmax(0,1fr);gap:5px 14px;padding:4px 22px 12px 53px;margin:0;line-height:1.5;font-size:.875rem;color:#344863;cursor:text}
-.taskText dt{color:var(--muted);font-weight:600}
-.taskText dd{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-width:115ch}
+.taskText label{flex-direction:row;align-items:center;gap:5px;color:var(--muted);font-size:inherit;cursor:text}
+.taskText label .ico{width:13px;height:13px;color:#8190a7}
+.taskText dt:has(+dd:focus-within) label,.taskText label:hover{color:var(--blue)}
+.taskText dd{display:grid;grid-template-columns:minmax(0,1fr);margin:0;max-width:115ch;min-width:0}
+/* The hidden copy lets each editor grow with wrapping and explicit line breaks. */
+.taskText dd::after,.textEdit{grid-area:1/1;align-self:stretch;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.5em;padding:0;margin:0;font:inherit}
+.taskText dd::after{content:attr(data-copy) ' ';visibility:hidden}
+.textEdit{display:block;border:none;border-radius:3px;resize:none;overflow:hidden;background:transparent;color:inherit;box-shadow:none}
+.textEdit::placeholder{color:#697a96;font-style:italic}
+.textEdit:hover{background:#eaf0ff;box-shadow:0 0 0 3px #eaf0ff}
+.textEdit:focus{background:white;color:var(--ink);box-shadow:0 0 0 3px white,0 0 0 4px #6688eb}
 #descriptions[aria-pressed="true"]{background:var(--glow);border-color:#b5c8f7;color:#254ac5}
 @media(max-width:700px){
  #descriptions{width:32px;height:32px;padding:0}
  #descriptions span{display:none}
  .taskText{grid-template-columns:minmax(0,1fr);padding:6px 15px 12px 28px;gap:1px}
- .taskText dt:not(:first-child){margin-top:6px}
+ .taskText dt:not(:first-child){margin-top:9px}
+ .taskText dd{font-size:1rem;margin-top:3px}
 }
 @media(max-width:375px){
  .toolbar:has(#descriptions:not([hidden])){gap:2px}
@@ -719,7 +730,7 @@ async function startOnline(){
  }
 }
 function canRefresh(){
- return !!revision&&!writing&&!queued&&!draft&&!drag&&!dialog.open&&menu.hidden&&!document.querySelector('.picEdit:focus,.nameEdit:focus')
+ return !!revision&&!writing&&!queued&&!draft&&!drag&&!dialog.open&&menu.hidden&&!document.querySelector('.picEdit:focus,.nameEdit:focus,.textEdit:focus')
 }
 async function refreshOnline(){
  if(!canRefresh()||checking)return
@@ -970,7 +981,7 @@ function resizeColumn(grip,value,anchor){
 }
 function startResize(ev,grip){
  ev.preventDefault();hideTip();closeMenu()
- table.querySelector('.nameEdit:focus,.picEdit:focus')?.blur()
+ table.querySelector('.nameEdit:focus,.picEdit:focus,.textEdit:focus')?.blur()
  if(!grip.isConnected)return
  const period=grip.dataset.column==='period'
  const offset=layout.time?scr.scrollLeft/scale.cw:0
@@ -1029,14 +1040,15 @@ function paintDescriptionsButton(){
 }
 paintDescriptionsButton()
 function taskDescription(t){
- if(view!=='list'||t===draft)return {toggle:'',body:''}
- const text=[['Description',t.details],['Notes',t.note]]
-  .filter(([,value])=>String(value??'').trim())
-  .map(([label,value])=>`<dt>${label}</dt><dd>${esc(value)}</dd>`).join('')
- if(!text)return {toggle:'<span class="textGap" aria-hidden="true"></span>',body:''}
+ if(view!=='list')return {toggle:'',body:''}
+ const text=[['details','Description','Add a description'],['note','Notes','Add notes']].map(([key,label,prompt])=>{
+  const id=key+'-'+t.id,value=esc(t[key])
+  return `<dt><label for="${id}">${label}${icon('edit')}</label></dt>
+   <dd data-copy="${value}"><textarea class="textEdit" id="${id}" data-field="${key}" rows="1" aria-label="${label} for ${esc(t.name||'new task')}" placeholder="${prompt}" enterkeyhint="done" title="Enter to save, Shift+Enter for a new line, Escape to cancel">${value}</textarea></dd>`
+ }).join('')
  const open=showDescriptions!==descriptionOverrides.has(t.id)
  return {
-  toggle:`<button class="textToggle" data-description="${t.id}" aria-label="Description and notes for ${esc(t.name)}" aria-controls="description-${t.id}" aria-expanded="${open}" title="${open?'Hide':'Show'} description and notes">${icon('right')}</button>`,
+  toggle:`<button class="textToggle" data-description="${t.id}" aria-label="Description and notes for ${esc(t.name||'new task')}" aria-controls="description-${t.id}" aria-expanded="${open}" title="${open?'Hide':'Show'} description and notes">${icon('right')}</button>`,
   body:`<dl class="taskText" id="description-${t.id}"${open?'':' hidden'}>${text}</dl>`
  }
 }
@@ -1050,8 +1062,50 @@ function toggleDescription(button){
  if(open===showDescriptions)descriptionOverrides.delete(id)
  else descriptionOverrides.add(id)
  setDescription(button,open)
- if(open)revealRow(button.closest('[data-id]'))
+ if(open)revealRow(button.closest('[data-id]'),!!button.closest('#newRow'))
 }
+function syncTextHeight(field){
+ field.parentElement.dataset.copy=field.value
+}
+function finishTaskText(field){
+ if(field.value===field.defaultValue)return
+ const t=workingTask(field.closest('[data-id]').dataset.id),key=field.dataset.field
+ if(!t)return
+ const value=field.value.trim()
+ field.defaultValue=field.value=value
+ syncTextHeight(field)
+ if(value===(t[key]??''))return
+ if(t===draft){t[key]=value;return}
+ // Leave neighbouring editors in place when tabbing or clicking between fields.
+ const hidden=!!search&&!accepts({...t,[key]:value})
+ change(key==='details'?'Description updated':'Notes updated',()=>t[key]=value,false,hidden)
+}
+table.addEventListener('input',e=>{
+ if(e.target.matches('.textEdit'))syncTextHeight(e.target)
+})
+table.addEventListener('focusin',e=>{
+ const field=e.target
+ if(!field.matches('.textEdit'))return
+ const hint=$('#foot .hint'),previous=hint?.textContent
+ if(hint)hint.textContent='Enter to save · Shift+Enter for a new line · Esc to cancel'
+ field.onblur=()=>{
+  if(hint)hint.textContent=previous
+  finishTaskText(field)
+ }
+})
+table.addEventListener('keydown',e=>{
+ const field=e.target
+ if(!field.matches('.textEdit')||e.isComposing)return
+ if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
+  e.preventDefault();e.stopPropagation()
+  if(e.key==='Escape'){field.value=field.defaultValue;syncTextHeight(field)}
+  field.blur()
+ }
+})
+window.addEventListener('beforeunload',e=>{
+ const field=table.querySelector('.textEdit:focus')
+ if((field&&field.value!==field.defaultValue)||(draft&&(draft.details||draft.note))){e.preventDefault();e.returnValue=true}
+})
 const picInput=t=>`<input class="picEdit" list="picSuggestions" autocomplete="off" aria-label="PICs" maxlength="250" placeholder="Add PICs" value="${esc(t.owner)}">`
 function taskRow(t){
  const adding=t===draft, name=esc(t.name||'new task')
@@ -1152,6 +1206,8 @@ function render(fit=false,centre=null){
  const active=document.activeElement
  const rename=active.matches('.nameEdit')?{id:active.closest('[data-id]').dataset.id,value:active.value,start:active.selectionStart,end:active.selectionEnd}:null
  if(rename)active.onblur=null
+ const editingText=active.matches('.textEdit')?{id:active.id,value:active.value,start:active.selectionStart,end:active.selectionEnd}:null
+ if(editingText)active.onblur=null
  const prev=active.matches('input,select')&&active.closest('#newRow,.insertTools')?[active.id?('#'+active.id):'#newRow .picEdit',active.selectionStart,active.selectionEnd]:null
  const oldX=scr.scrollLeft,oldY=scr.scrollTop
  const aim=centre??(scale?(scale.first+(oldX+scale.usable/2)/scale.cw):today)
@@ -1170,6 +1226,13 @@ function render(fit=false,centre=null){
  if(rename){
   const trigger=table.querySelector('[data-rename="'+rename.id+'"]')
   if(trigger)editTaskName(trigger,task(rename.id),rename)
+ }
+ if(editingText){
+  const field=document.getElementById(editingText.id)
+  if(field){
+   field.value=editingText.value;syncTextHeight(field)
+   field.focus({preventScroll:true});field.setSelectionRange(editingText.start,editingText.end)
+  }
  }
  if(prev&&$(prev[0])){
   const el=$(prev[0]);el.focus({preventScroll:true});if(prev[1]!=null)el.setSelectionRange(prev[1],prev[2])
@@ -1271,7 +1334,7 @@ function revealRow(row,keepActions=false){
 function appendTask(gid=''){
  closeMenu();toast.hidden=true
  if(draft&&draft.after!==gid){
-  if(!draft.name.trim()&&!draft.owner&&!draft.newGroup&&!draft.s)draft=null
+  if(!draft.name.trim()&&!draft.owner&&!draft.newGroup&&!draft.s&&!draft.details&&!draft.note)draft=null
   else notify('Save or cancel the current row first.')
  }
  if(!draft){
@@ -1285,6 +1348,7 @@ function appendTask(gid=''){
  $('#newName').focus({preventScroll:true})
 }
 function cancelDraft(){
+ if(draft)descriptionOverrides.delete(draft.id)
  draft=null;closeMenu();render()
 }
 function saveDraft(){
@@ -1471,7 +1535,7 @@ function rowMenu(handle){
 }
 
 function startOrder(ev,handle){
- table.querySelector('.nameEdit:focus,.picEdit:focus')?.blur()
+ table.querySelector('.nameEdit:focus,.picEdit:focus,.textEdit:focus')?.blur()
  if(!handle.isConnected)return
  ev.preventDefault();hideTip();closeMenu()
  delete handle.dataset.dragged
@@ -1717,8 +1781,9 @@ function editTask(id){
  </div>
  <label>PICs<input id="tOwner" maxlength="250" type="text" list="owners" autocomplete="off" value="${esc(t.owner)}" placeholder="Person or team"><datalist id="owners">${options([...new Set(plan.tasks.map(t=>t.owner).filter(Boolean))])}</datalist></label>
  <div class="pair"><label>Status<select id="tStat">${options(statusList,t.status)}</select></label><label>Urgency<select id="tLevel">${options(levels,t.level)}</select></label></div>
+ <label>Description<textarea id="tDetails" rows="4" placeholder="Describe the task">${esc(t.details)}</textarea></label>
  <label>Notes<textarea id="tNote" rows="3" placeholder="Add context or next steps">${esc(t.note)}</textarea></label>
- ${t.details||t.basis||t.refs||t.row?`<details><summary>Workbook details${t.row?' · Row '+esc(t.row):''}</summary>${[['Details',t.details],['Timing basis',t.basis],['Evidence',t.refs]].filter(x=>x[1]).map(([l,v])=>`<p><strong>${l}</strong><br>${esc(v)}</p>`).join('')}</details>`:''}`
+ ${t.basis||t.refs||t.row?`<details><summary>Workbook details${t.row?' · Row '+esc(t.row):''}</summary>${[['Timing basis',t.basis],['Evidence',t.refs]].filter(x=>x[1]).map(([l,v])=>`<p><strong>${l}</strong><br>${esc(v)}</p>`).join('')}</details>`:''}`
  forms('taskForm','Edit task','edit',info,'Save changes',()=>{
   const name=$('#tName').value.trim(),add=$('#tGroup').value==='new',gn=$('#gName').value.trim()
   const unscheduled=$('#undated').checked
@@ -1727,7 +1792,7 @@ function editTask(id){
   if(add&&!gn)throw Error('Enter a workstream name.')
   if(!unscheduled&&(s==null||e==null||s>e))throw Error('Enter a date range with the finish on or after the start.')
   const g=add?'g'+uid():$('#tGroup').value
-  const patch={name,s,e,g,owner:$('#tOwner').value.trim(),status:$('#tStat').value,level:$('#tLevel').value,note:$('#tNote').value.trim()}
+  const patch={name,s,e,g,owner:$('#tOwner').value.trim(),status:$('#tStat').value,level:$('#tLevel').value,details:$('#tDetails').value.trim(),note:$('#tNote').value.trim()}
   dismiss()
   change('Task updated',()=>{
    if(add)plan.groups.push({name:gn,id:g})
@@ -2009,7 +2074,7 @@ function help(){
  <p><strong>Change several dates</strong><br>Use Shift dates to choose the tasks. Completed tasks are excluded by default. Linked milestones follow task finish dates. Other tasks keep their own dates.</p>
  <p><strong>Reorder rows</strong><br>Drag the six dots beside a task or workstream in the timeline or task list. Drop a task on a workstream heading to put it first. Click the dots for move options, or focus them and use Alt + Up or Down. Reordering preserves dates and linked milestones.</p>
  <p><strong>Resize columns</strong><br>Drag a header divider or focus it and use the left and right arrow keys. Dragging a calendar divider scales all months together. Double-click a divider to reset it. Widths are remembered in this browser for each view.</p>
- <p><strong>Read descriptions</strong><br>In Task list, use the chevron before a task name to read its description and notes. Use Descriptions in the toolbar to show or hide them all. This browser remembers the toolbar setting.</p>
+ <p><strong>Edit descriptions and notes</strong><br>In Task list, open a task with the chevron or select Descriptions to expand all tasks. Click either field to edit it. Press Enter or click away to save, Shift+Enter for a new line, or Escape to cancel. For a new task, use Save task to keep the whole row.</p>
  <p><strong>Row height</strong><br>Use Compact rows in the toolbar to switch between compact and standard spacing. The settings button beside it opens Plan settings.</p>
  <div class="hotkey">Search <kbd>/</kbd></div><div class="hotkey">Undo or redo <span><kbd>Ctrl Z</kbd> <kbd>Ctrl Y</kbd></span></div>
  <div class="hotkey">Focus mode <kbd>F</kbd></div><div class="hotkey">Cancel a drag <kbd>Esc</kbd></div>
