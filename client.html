@@ -474,6 +474,31 @@ kbd{display:inline-block}.hotkey{display:flex;gap:9px;align-items:center;justify
 body.sizing,body.sizing *{cursor:col-resize!important;user-select:none}
 .cal .shortLabel,#table.shortMonths .cal .longLabel{display:none}
 #table.shortMonths .cal .shortLabel{display:inline}
+/* The second grid row belongs to its task, including when dragging or resizing. */
+#scroller:has(>#table.list){container-type:inline-size}
+#table.list .listrow[data-id]:has(>.taskText:not([hidden])){height:auto;grid-template-rows:calc(var(--row) - 1px) auto}
+.textToggle,.textGap{width:22px;flex:none}
+.textToggle{height:100%;max-height:28px;color:var(--muted);border-radius:5px}
+.textToggle:hover,.textToggle[aria-expanded="true"]{color:var(--blue);background:var(--glow)}
+.textToggle[aria-expanded="true"] .ico{transform:rotate(90deg)}
+#table.list .textToggle[aria-expanded="true"]+.ttl{font-weight:600}
+.taskText{grid-column:1/-1;position:sticky;left:0;justify-self:start;width:100%;max-width:100cqi;min-width:0;display:grid;grid-template-columns:96px minmax(0,1fr);gap:5px 14px;padding:4px 22px 12px 53px;margin:0;line-height:1.5;font-size:.875rem;color:#344863;cursor:text}
+.taskText dt{color:var(--muted);font-weight:600}
+.taskText dd{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-width:115ch}
+#descriptions[aria-pressed="true"]{background:var(--glow);border-color:#b5c8f7;color:#254ac5}
+@media(max-width:700px){
+ #descriptions{width:32px;height:32px;padding:0}
+ #descriptions span{display:none}
+ .taskText{grid-template-columns:minmax(0,1fr);padding:6px 15px 12px 28px;gap:1px}
+ .taskText dt:not(:first-child){margin-top:6px}
+}
+@media(max-width:375px){
+ .toolbar:has(#descriptions:not([hidden])){gap:2px}
+ .toolbar:has(#descriptions:not([hidden])) :is(.btn,.square){min-width:0;max-width:27px}
+}
+@media(max-width:339px){
+ .toolbar:has(#descriptions:not([hidden])) .search>.ico{display:none}
+}
 .cal .noDates{padding:0 12px;align-self:center;color:var(--muted);font-weight:500}
 
 </style>
@@ -517,6 +542,7 @@ body.sizing,body.sizing *{cursor:col-resize!important;user-select:none}
     <div class="moveControls"><button class="square" id="prev" title="Earlier months" aria-label="Earlier months"><i data-ic="left"></i></button><button id="today" title="Go to current month">Today</button><button class="square" id="next" title="Later months" aria-label="Later months"><i data-ic="right"></i></button></div>
     <button id="zoom" class="btn"><i data-ic="calendar"></i><span>Fit project</span><i data-ic="down"></i></button>
    </div>
+   <button id="descriptions" class="btn" hidden aria-label="Task descriptions" aria-pressed="false" aria-controls="table" title="Show all descriptions and notes"><i data-ic="file"></i><span>Descriptions</span></button>
    <button id="compactRows" class="btn" aria-label="Compact rows" aria-pressed="true" title="Switch to standard rows"><i data-ic="density"></i><span>Compact rows</span><span class="switchTrack" aria-hidden="true"></span></button>
    <button id="options" class="square" aria-label="Plan settings" title="Plan settings"><i data-ic="settings"></i></button>
    <button id="expand" class="square" aria-label="Focus mode" aria-pressed="false" title="Focus mode (F)"><i data-ic="expand"></i></button>
@@ -768,6 +794,7 @@ function stats(){
  $('#undo').disabled=!historyBack.length;$('#redo').disabled=!historyFw.length
  $('#zoom span').textContent=zoomLabel[zoom]
  $('#tnav').hidden=view!=='timeline';$('#shift').hidden=$('#filter').hidden=view==='milestones'
+ $('#descriptions').hidden=view!=='list'
  $('#key').hidden=!!$('#query').value;$('#clearSearch').hidden=!$('#query').value;$('#query').placeholder=view==='milestones'?'Search milestones...':'Search tasks...'
  $$('#nav button').forEach(b=>{b.classList.toggle('current',b.dataset.view===view);b.setAttribute('aria-pressed',String(b.dataset.view===view))})
 }
@@ -991,16 +1018,51 @@ function bar(t){
 }
 const urgencyIcon=level=>`<span class="signal ${level}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`
 const workingTask=id=>draft&&draft.id===id?draft:task(id)
+// Task list display preferences never enter the shared schedule or its undo history.
+const descriptionsKey='planner.showDescriptions.v1',descriptionOverrides=new Set()
+let showDescriptions=false
+try{showDescriptions=localStorage.getItem(descriptionsKey)==='true'}catch{}
+function paintDescriptionsButton(){
+ const button=$('#descriptions')
+ button.setAttribute('aria-pressed',String(showDescriptions))
+ button.title=(showDescriptions?'Hide':'Show')+' all descriptions and notes'
+}
+paintDescriptionsButton()
+function taskDescription(t){
+ if(view!=='list'||t===draft)return {toggle:'',body:''}
+ const text=[['Description',t.details],['Notes',t.note]]
+  .filter(([,value])=>String(value??'').trim())
+  .map(([label,value])=>`<dt>${label}</dt><dd>${esc(value)}</dd>`).join('')
+ if(!text)return {toggle:'<span class="textGap" aria-hidden="true"></span>',body:''}
+ const open=showDescriptions!==descriptionOverrides.has(t.id)
+ return {
+  toggle:`<button class="textToggle" data-description="${t.id}" aria-label="Description and notes for ${esc(t.name)}" aria-controls="description-${t.id}" aria-expanded="${open}" title="${open?'Hide':'Show'} description and notes">${icon('right')}</button>`,
+  body:`<dl class="taskText" id="description-${t.id}"${open?'':' hidden'}>${text}</dl>`
+ }
+}
+function setDescription(button,open){
+ button.setAttribute('aria-expanded',String(open))
+ button.title=(open?'Hide':'Show')+' description and notes'
+ document.getElementById(button.getAttribute('aria-controls')).hidden=!open
+}
+function toggleDescription(button){
+ const id=button.dataset.description,open=button.getAttribute('aria-expanded')!=='true'
+ if(open===showDescriptions)descriptionOverrides.delete(id)
+ else descriptionOverrides.add(id)
+ setDescription(button,open)
+ if(open)revealRow(button.closest('[data-id]'))
+}
 const picInput=t=>`<input class="picEdit" list="picSuggestions" autocomplete="off" aria-label="PICs" maxlength="250" placeholder="Add PICs" value="${esc(t.owner)}">`
 function taskRow(t){
  const adding=t===draft, name=esc(t.name||'new task')
  const title=adding?`<input id="newName" maxlength="800" placeholder="Task name" autocomplete="off" aria-label="New task name" value="${esc(t.name)}">`:`<button class="ttl" data-rename="${t.id}" title="${name}" aria-label="Rename task, ${name}">${name}</button><button class="detailsBtn" data-edit="${t.id}" title="Open task details" aria-label="Open details for ${name}">${icon('details')}</button>`
  const pic=adding?picInput(t):`<button data-pic title="${esc(t.owner||'Assign PICs')}" aria-label="Edit PICs for ${name}, ${esc(t.owner||'unassigned')}"><span class="${t.owner?'':'muted'}">${esc(t.owner||'Assign')}</span></button>`
- const cells=`<div class="nameCell">${adding?'':rowHandle(t,'task')}${title}</div><div class="picCell">${pic}</div>
+ const description=taskDescription(t)
+ const cells=`<div class="nameCell">${adding?'':rowHandle(t,'task')}${description.toggle}${title}</div><div class="picCell">${pic}</div>
  <button class="urgCell" data-urg="${t.level}" aria-label="Urgency for ${name}, ${t.level}" title="Change urgency">${urgencyIcon(t.level)}${t.level}</button>
  <button class="statusCell" data-st="${t.status}" aria-label="Status for ${name}, ${t.status}" title="Change status">${stateIcon(t.status)}${t.status}</button>${dateBtn(t,'s')}${dateBtn(t,'e')}`
  const tag=adding?' id="newRow"':''
- if(view==='list')return `<div${tag} class="row listrow" data-id="${t.id}"${adding?'':' data-section="'+t.g+'"'}>${cells}<button data-edit="${t.id}" class="duration" ${adding?'disabled':''}>${t.s==null?'—':(t.e-t.s+1)+' mo'}</button></div>`
+ if(view==='list')return `<div${tag} class="row listrow" data-id="${t.id}"${adding?'':' data-section="'+t.g+'"'}>${cells}<button data-edit="${t.id}" class="duration" ${adding?'disabled':''}>${t.s==null?'—':(t.e-t.s+1)+' mo'}</button>${description.body}</div>`
  return `<div${tag} class="row" data-id="${t.id}"${adding?'':' data-section="'+t.g+'"'}><div class="freeze">${cells}</div><div class="timeline track${t.s==null?' draw':''}">${bar(t)}</div></div>`
 }
 function draftRow(){
@@ -1603,6 +1665,7 @@ table.onclick=e=>{
   if(!e.detail||!d.dragged)rowMenu(b)
   return
  }
+ if(d.description)return toggleDescription(b)
  if(d.rename)return editTaskName(b,task(d.rename))
  if(d.edit)return editTask(d.edit)
  if(d.me)return editMilestone(d.me)
@@ -1946,6 +2009,7 @@ function help(){
  <p><strong>Change several dates</strong><br>Use Shift dates to choose the tasks. Completed tasks are excluded by default. Linked milestones follow task finish dates. Other tasks keep their own dates.</p>
  <p><strong>Reorder rows</strong><br>Drag the six dots beside a task or workstream in the timeline or task list. Drop a task on a workstream heading to put it first. Click the dots for move options, or focus them and use Alt + Up or Down. Reordering preserves dates and linked milestones.</p>
  <p><strong>Resize columns</strong><br>Drag a header divider or focus it and use the left and right arrow keys. Dragging a calendar divider scales all months together. Double-click a divider to reset it. Widths are remembered in this browser for each view.</p>
+ <p><strong>Read descriptions</strong><br>In Task list, use the chevron before a task name to read its description and notes. Use Descriptions in the toolbar to show or hide them all. This browser remembers the toolbar setting.</p>
  <p><strong>Row height</strong><br>Use Compact rows in the toolbar to switch between compact and standard spacing. The settings button beside it opens Plan settings.</p>
  <div class="hotkey">Search <kbd>/</kbd></div><div class="hotkey">Undo or redo <span><kbd>Ctrl Z</kbd> <kbd>Ctrl Y</kbd></span></div>
  <div class="hotkey">Focus mode <kbd>F</kbd></div><div class="hotkey">Cancel a drag <kbd>Esc</kbd></div>
@@ -1967,6 +2031,7 @@ function settings(){
  }
 }
 function loadPlan(p,title){
+ descriptionOverrides.clear()
  draft=null;clearFilters();folded.clear();view='timeline';zoom='fit';scr.scrollTop=0
  change(title,()=>plan=p,true);render(true)
 }
@@ -1979,18 +2044,29 @@ function setFocus(){
  button.title=focus?'Exit focus mode (F)':'Focus mode (F)'
  render(zoom==='fit')
 }
-function toggleDensity(){
+function keepTopRow(update){
  const top=table.querySelector('.thead').getBoundingClientRect().bottom
- const anchor=Array.from(table.querySelectorAll('.row:not(.thead)')).find(row=>row.getBoundingClientRect().bottom>top)
+ // Skip any sliver of a row just underneath the sticky header.
+ const anchor=Array.from(table.querySelectorAll('.row:not(.thead)')).find(row=>row.getBoundingClientRect().bottom>top+12)
  const offset=anchor?.getBoundingClientRect().top
+ update()
+ if(anchor)scr.scrollTop+=anchor.getBoundingClientRect().top-(offset+anchor.offsetHeight<=top?top:offset)
+}
+$('#descriptions').onclick=()=>keepTopRow(()=>{
+ showDescriptions=!showDescriptions
+ descriptionOverrides.clear()
+ paintDescriptionsButton()
+ for(const button of table.querySelectorAll('[data-description]'))setDescription(button,showDescriptions)
+ try{localStorage.setItem(descriptionsKey,String(showDescriptions))}catch{}
+})
+function toggleDensity(){
  compact=!compact
  table.classList.toggle('compact',compact)
  const button=$('#compactRows')
  button.setAttribute('aria-pressed',String(compact))
  button.title=compact?'Switch to standard rows':'Switch to compact rows'
- if(anchor)scr.scrollTop+=anchor.getBoundingClientRect().top-offset
 }
-$('#compactRows').onclick=toggleDensity
+$('#compactRows').onclick=()=>keepTopRow(toggleDensity)
 $('#options').onclick=settings;$('#storage').onclick=settings;$('#help').onclick=help;$('#expand').onclick=setFocus
 $('#add').onclick=()=>view==='milestones'?editMilestone():appendTask()
 $('#shift').onclick=()=>shiftDialog()
