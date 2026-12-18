@@ -452,6 +452,32 @@ kbd{display:inline-block}.hotkey{display:flex;gap:9px;align-items:center;justify
  #table.timeline .rowGrip{width:20px}
  #table.timeline .group .freeze{gap:1px}
 }
+/* Header dividers resize the view independently of the plan. */
+#table .thead .freeze>div,#table .thead.listrow>div,#table .thead.mline>div{position:relative;height:100%;min-width:0}
+#table .thead.mline>div,#table .thead.listrow>.durationHead{display:flex;align-items:center}
+#table.timeline .dateCell{width:var(--start,var(--date))}
+#table.timeline .dateCell:last-child{width:var(--finish,var(--date))}
+#table[data-columns].list,#table[data-columns].milestones{width:var(--sheet)!important;min-width:100%!important}
+#table[data-columns] .listrow,#table[data-columns] .mline{grid-template-columns:var(--columns)}
+#table .mline>.df{min-width:0;white-space:nowrap;overflow:hidden}
+#table .mline>.df .ico{flex:none}
+@media(min-width:701px) and (max-width:980px){
+ #table[data-columns].timeline .row:not(.group) .freeze{grid-template-columns:var(--columns)}
+}
+@media(max-width:700px){
+ #table.timeline .row .dateCell{width:100%}
+ #table .listrow .nameCell,#table .mline>:first-child{position:sticky!important;width:100%}
+}
+.colGrip{position:absolute;right:0;top:0;bottom:0;width:11px;z-index:3;cursor:col-resize;touch-action:none;user-select:none;outline:none}
+.colGrip::after{content:"";position:absolute;right:2px;top:50%;transform:translateY(-50%);height:18px;width:2px;border-radius:2px;background:#b8c4d5}
+.month .colGrip{width:7px}
+.month .colGrip::after{right:0;background:transparent}
+.colGrip:hover::after,.colGrip:focus-visible::after,.colGrip.sizing::after{height:100%;width:3px;background:var(--blue)}
+body.sizing,body.sizing *{cursor:col-resize!important;user-select:none}
+.cal .shortLabel,#table.shortMonths .cal .longLabel{display:none}
+#table.shortMonths .cal .shortLabel{display:inline}
+.cal .noDates{padding:0 12px;align-self:center;color:var(--muted);font-weight:500}
+
 </style>
 </head><body>
 <header class="mainHead" inert>
@@ -751,41 +777,212 @@ function stats(){
 
 const zoomLabel={fit:'Fit project',month:'Months',quarter:'Quarters'}
 const stamp=m=>fmt(m,true),px=x=>x.toFixed(2)+'px'
-const pos=(s,e)=>'left:'+px((s-scale.first)*scale.cw+3)+';width:'+px(Math.max(10,(e-s+1)*scale.cw-6))
-const setpos=(el,s,e)=>{el.style.left=px((s-scale.first)*scale.cw+3);el.style.width=px(Math.max((e-s+1)*scale.cw-6,10))}
+// Keep every month between the actual endpoints, including partial years and quarters.
+function projectRange(extra){
+ const dates=[...plan.tasks.flatMap(t=>[t.s,t.e]),...plan.milestones.map(md),extra?.s,extra?.e].filter(Number.isInteger)
+ return dates.length?{first:Math.min(...dates),end:Math.max(...dates)}:{first:today,end:today-1}
+}
+const units=n=>'calc('+n+' * var(--cw))'
+const pos=(s,e)=>'left:calc('+units(s-scale.first)+' + 3px);width:max(10px,calc('+units(e-s+1)+' - 6px))'
+const setpos=(el,s,e)=>{
+ el.style.left='calc('+units(s-scale.first)+' + 3px)'
+ el.style.width='max(10px,calc('+units(e-s+1)+' - 6px))'
+}
 function setupScale(){
- const temp=document.createElement('div');temp.style.cssText='position:absolute;width:var(--left);height:0;visibility:hidden';table.append(temp)
- const left=temp.offsetWidth;temp.remove()
- const usable=Math.max(85,scr.clientWidth-left)
- const dates=[...plan.tasks.flatMap(t=>[t.s,t.e]),...plan.milestones.map(md),draft?.s,draft?.e].filter(Number.isInteger)
- let lo=dates.length?Math.min(...dates):today,hi=dates.length?Math.max(...dates):today+9
- if(hi-lo<8)hi=lo+8
- const cw=zoom==='month'?Math.max(92,usable/12):zoom==='quarter'?Math.max(20,usable/30):Math.max(21,usable/(hi-lo+1))
- const pad=Math.max(12,Math.ceil(usable/cw)),first=Math.max(minM,Math.floor((Math.min(lo,today)-pad)/12)*12),end=Math.min(maxM,Math.ceil((Math.max(hi,today)+pad+1)/12)*12-1)
- const width=(end-first+1)*cw
- scale={first,end,lo,hi,cw,left,usable,width}
- table.style.setProperty('--mfont',cw<33?'12px':'13px');table.style.setProperty('--tw',px(width));table.style.setProperty('--full',px(width+left))
+ const {first,end}=projectRange(draft)
+ scale={first,end,count:end-first+1}
+}
+function sizeCalendar(left,custom){
+ const {count}=scale
+ const usable=Math.max(1,scr.clientWidth-left)
+ const fit=usable/Math.max(1,count)
+ const base=zoom==='month'?Math.max(92,usable/12):zoom==='quarter'?Math.max(20,usable/30):21
+ const cw=Math.max(fit,custom||base),width=count?count*cw:usable
+ Object.assign(scale,{left,usable,cw,width})
+ table.style.setProperty('--cw',cw+'px')
+ table.style.setProperty('--mfont',cw<33?'12px':'13px')
+ table.style.setProperty('--tw',px(width))
+ table.style.setProperty('--full',px(width+left))
+ table.classList.toggle('shortMonths',cw<25)
+ $('#zoom span').textContent=custom&&zoom==='fit'?'Custom':zoomLabel[zoom]
 }
 function calendar(){
- const {first,end,cw}=scale
+ const {first,end,count}=scale
  let header='',lines='',guides=''
+ if(!count)return {header:'<div class="noDates">Set dates to start</div>',lines,guides}
  const close=closeDate(),ratio=(now.getDate()-.5)/new Date(now.getFullYear(),now.getMonth()+1,0).getDate()
  for(let m=first;m<=end;m++){
-  const x=(m-first)*cw
-  if(m%12===0)header+=`<div class="year" data-x="${x}" style="left:${px(x)};width:${px(12*cw)}"><span>${yr(m)}</span></div>`
-  const cls=(m===today?' now':'')+(m===close?' closing':'')+(m%12===11?' new':'')
-  lines+=`<div class="gridline${cls}" style="left:${px(x)};width:${px(cw)}"></div>`
-  if(zoom!=='quarter'||m%3===0){
-   const w=cw*(zoom==='quarter'?3:1)
-   const text=zoom==='quarter'?'Q'+(1+(m%12)/3):cw<22?months[m%12][0]:months[m%12]
-   let cc=cls
-   if(zoom==='quarter')cc=(m<=today&&today<=m+2?' now':'')+(close>=m&&close<=m+2?' closing':'')+(m%12===9?' new':'')
-   header+=`<div class="month${cc}" title="${fmt(m,true)}${m===close?' · Working close':''}" style="left:${px(x)};width:${px(w)};--mark:${zoom==='quarter'?((close%3+.5)/3*100):50}%;--day:${zoom==='quarter'?((today%3+ratio)/3*100):ratio*100}%">${text}</div>`
+  const i=m-first,x=units(i)
+  if(m===first||m%12===0){
+   const span=Math.min(12-m%12,end-m+1)
+   header+='<div class="year" data-start="'+i+'" data-span="'+span+'" title="'+yr(m)+'" style="left:'+x+';width:'+units(span)+'"><span>'+yr(m)+'</span></div>'
   }
-  if(m===today)guides+=`<span class="todayline" style="left:${px(x+cw*ratio)}"></span>`
-  if(m===close)guides+=`<span class="closeline" style="left:${px(x+cw/2)}"></span>`
+  const cls=(m===today?' now':'')+(m===close?' closing':'')+(m%12===11?' new':'')
+  lines+='<div class="gridline'+cls+'" style="left:'+x+';width:var(--cw)"></div>'
+  if(zoom!=='quarter'||i===0||m%3===0){
+   const span=zoom==='quarter'?Math.min(3-m%3,end-m+1):1,last=m+span-1
+   const nowHere=today>=m&&today<=last,closeHere=close>=m&&close<=last
+   const cc=(nowHere?' now':'')+(closeHere?' closing':'')+(last%12===11?' new':'')
+   const name=months[m%12],text=zoom==='quarter'?'Q'+(Math.floor(m%12/3)+1):'<span class="longLabel">'+name+'</span><span class="shortLabel">'+name[0]+'</span>'
+   const mark=closeHere?(close-m+.5)*100/span:50,day=nowHere?(today-m+ratio)*100/span:50
+   header+='<div class="month'+cc+'" title="'+rangeText(m,last)+(closeHere?' · Working close':'')+'" style="left:'+x+';width:'+units(span)+';--mark:'+mark+'%;--day:'+day+'%">'+text+'</div>'
+  }
+  if(m===today)guides+='<span class="todayline" style="left:'+units(i+ratio)+'"></span>'
+  if(m===close)guides+='<span class="closeline" style="left:'+units(i+.5)+'"></span>'
  }
  return {header,lines,guides}
+}
+
+// Resizing is local to this browser, view and screen layout.
+const widthKey='planner.columnWidths.v1'
+let widthPrefs={}
+try{
+ const saved=JSON.parse(localStorage.getItem(widthKey))
+ if(saved&&typeof saved==='object'&&!Array.isArray(saved))widthPrefs=saved
+}catch{}
+let layout
+function saveWidths(){
+ try{localStorage.setItem(widthKey,JSON.stringify(widthPrefs))}catch{}
+}
+function makeDivider(cell,key,label,tab=0){
+ const grip=document.createElement('span')
+ grip.className='colGrip'
+ grip.dataset.column=key
+ grip.tabIndex=tab
+ grip.setAttribute('role','separator')
+ grip.setAttribute('aria-orientation','vertical')
+ grip.setAttribute('aria-label','Resize '+label)
+ grip.title='Drag to resize '+label+'. Double-click to reset.'
+ cell.append(grip)
+ return grip
+}
+function initColumns(){
+ const time=view==='timeline',phone=innerWidth<=700,stacked=time&&!phone&&innerWidth<=980
+ const profile=view+(phone?'-phone':stacked?'-tablet':'-wide')
+ const header=table.querySelector(time?'.thead .freeze':'.thead')
+ const cells=Array.from(header.children)
+ const fields=view==='milestones'?['milestone','target','linked','state']:['task','pic','urg','status','start','finish','duration']
+ const mins={task:150,pic:72,urg:time?78:90,status:time?100:116,start:62,finish:62,duration:80,milestone:130,target:130,linked:130,state:146,panel:160}
+ const cols=[]
+ function add(cell,key){
+  const label=key==='panel'?'task columns':cell.textContent.trim()
+  const normal=cell.getBoundingClientRect().width
+  const min=Math.min(normal,mins[key])
+  cols.push({key,normal,min,max:Math.max(2*normal,960),grip:makeDivider(cell,key,label)})
+ }
+ if(time&&phone)add(header,'panel')
+ else{
+  cells.forEach((cell,i)=>{if(!stacked||i)add(cell,fields[i])})
+  if(stacked)cols[0].extra=makeDivider(cells[0],'pic','task name')
+ }
+ const prefs=widthPrefs[profile]
+ const values=prefs&&typeof prefs==='object'&&!Array.isArray(prefs)?{...prefs}:{}
+ layout={cols,values,profile,time,phone,stacked,limit:time?scr.clientWidth-Math.min(180,scr.clientWidth*.28):Infinity}
+ if(phone&&!time)cols[0].max=Math.min(cols[0].max,Math.max(cols[0].normal,scr.clientWidth-100))
+ if(time)layout.months=$$('.cal .month').map((cell,i)=>makeDivider(cell,'period','all time columns',i?-1:0))
+ applyColumns()
+}
+function setBounds(grip,value,min,max){
+ grip.setAttribute('aria-valuenow',Math.round(value))
+ grip.setAttribute('aria-valuemin',Math.round(min))
+ grip.setAttribute('aria-valuemax',Math.round(max))
+}
+const bounded=(v,min,max)=>Math.max(min,Math.min(max,v))
+function applyColumns(){
+ const {cols,limit,values,time,months}=layout
+ let left=0
+ for(const c of cols){
+  c.value=Number.isFinite(values[c.key])?bounded(values[c.key],c.min,c.max):c.normal
+  left+=c.value
+ }
+ // Keep the calendar usable after a window resize, without losing wider saved preferences.
+ for(const c of cols){
+  if(left<=limit)break
+  const trim=Math.min(left-limit,c.value-c.min)
+  left-=trim;c.value-=trim
+ }
+ for(const c of cols){
+  c.high=Math.max(c.min,Math.min(c.max,c.value+limit-left))
+  setBounds(c.grip,c.value,c.min,c.high)
+  if(c.extra)setBounds(c.extra,c.value,c.min,c.high)
+  if(time)table.style.setProperty('--'+c.key,px(c.value))
+ }
+ table.style.setProperty('--columns',cols.map(c=>px(c.value)).join(' '))
+ table.dataset.columns=''
+ if(!time){table.style.setProperty('--sheet',px(left));return}
+ table.style.setProperty('--left',px(left))
+ const custom=Number.isFinite(values[zoom])?bounded(values[zoom],20,500):null
+ sizeCalendar(left,custom)
+ const min=Math.max(20,scale.usable/Math.max(1,scale.count))
+ layout.period={min,high:Math.max(500,min),value:scale.cw}
+ for(const grip of months)setBounds(grip,scale.cw,min,layout.period.high)
+}
+function storeLayout(){
+ widthPrefs[layout.profile]=layout.values
+ saveWidths()
+}
+function resetWidths(){
+ widthPrefs={}
+ saveWidths()
+ render(true)
+ notify('Column widths reset')
+}
+function columnSpec(grip){
+ const key=grip.dataset.column
+ return key==='period'?layout.period:layout.cols.find(c=>c.key===key)
+}
+function resizeColumn(grip,value,anchor){
+ const key=grip.dataset.column==='period'?zoom:grip.dataset.column
+ const spec=columnSpec(grip)
+ if(value==null)delete layout.values[key]
+ else layout.values[key]=bounded(value,spec.min,spec.high)
+ const offset=layout.time?anchor??scr.scrollLeft/scale.cw:0
+ applyColumns()
+ if(layout.time){
+  scr.scrollLeft=offset*scale.cw
+  moveLabels()
+ }
+}
+function startResize(ev,grip){
+ ev.preventDefault();hideTip();closeMenu()
+ table.querySelector('.nameEdit:focus,.picEdit:focus')?.blur()
+ if(!grip.isConnected)return
+ const period=grip.dataset.column==='period'
+ const offset=layout.time?scr.scrollLeft/scale.cw:0
+ const edge=grip.getBoundingClientRect().right-scr.getBoundingClientRect().left
+ const factor=period?Math.max(.5,(edge-scale.left)/scale.cw):1
+ drag={column:true,id:ev.pointerId,track:grip,start:ev.clientX,width:columnSpec(grip).value,
+  factor,offset,initial:{...layout.values},scroll:scr.scrollLeft}
+ grip.setPointerCapture(ev.pointerId)
+ grip.classList.add('sizing');document.body.classList.add('sizing')
+}
+function sizeMotion(e){
+ const a=drag,dx=e.clientX-a.start
+ if(!a.moved&&Math.abs(dx)<2)return
+ a.moved=true
+ resizeColumn(a.track,a.width+dx/a.factor,a.offset)
+ showTip(Math.round(columnSpec(a.track).value)+' px'+(a.track.dataset.column==='period'?' per month':''),e.clientX,e.clientY)
+}
+function endResize(a,cancel){
+ a.track.classList.remove('sizing')
+ document.body.classList.remove('sizing')
+ if(!a.moved)return
+ if(cancel){
+  layout.values=a.initial
+  applyColumns();scr.scrollLeft=a.scroll;moveLabels()
+ }else storeLayout()
+}
+table.addEventListener('dblclick',e=>{
+ const grip=e.target.closest('[data-column]')
+ if(!grip)return
+ e.preventDefault();resizeColumn(grip,null);storeLayout()
+})
+function columnKeys(e,grip){
+ if(!['ArrowRight','ArrowLeft','Home'].includes(e.key))return
+ e.preventDefault()
+ const dx=(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:8)
+ resizeColumn(grip,e.key==='Home'?null:columnSpec(grip).value+dx)
+ storeLayout()
 }
 const dateBtn=(t,side)=>`<div class="dateCell"><button data-date="${side}" class="${t[side]==null?'missing':''}" title="Edit ${side==='s'?'start':'finish'} month" aria-label="${side==='s'?'Start':'Finish'} month for ${esc(t.name)}">${t===draft&&t[side]==null?(side==='s'?'Start':'Finish'):fmt(t[side])}</button></div>`
 function bar(t){
@@ -836,7 +1033,7 @@ function schedule(){
   const {header,lines,guides}=calendar()
   html=`<div class="row thead"><div class="freeze">${head}${dates}</div><div class="timeline"><div class="cal">${header}</div></div></div><div id="grid">${lines}</div><div id="guides">${guides}</div>`
  }else{
-  html=`<div class="row thead listrow">${head}${dates}<div>Duration</div></div>`
+  html=`<div class="row thead listrow">${head}${dates}<div class="durationHead">Duration</div></div>`
  }
  let n=0,placed=false
  for(const g of plan.groups){
@@ -874,17 +1071,24 @@ function foot(){
 }
 function moveLabels(){
  if(view!=='timeline')return
- const {left,cw,first}=scale,x=scr.scrollLeft,end=x+scr.clientWidth-left
+ const {cw,first,end,usable,width}=scale,x=scr.scrollLeft
+ $('#prev').disabled=x<1
+ $('#next').disabled=x+usable>=width-1
+ const outside=today<first||today>end
+ $('#today').disabled=outside
+ $('#today').title=outside?'Current month is outside the project':'Go to current month'
  for(const block of $$('.cal .year')){
-  const at=Number(block.dataset.x),v1=Math.max(at,x),v2=Math.min(at+12*cw,end)
+  const at=Number(block.dataset.start)*cw,v1=Math.max(at,x),v2=Math.min(at+Number(block.dataset.span)*cw,x+usable)
   const label=block.firstElementChild
-  label.style.visibility=v2-v1<40?'hidden':'visible'
+  label.style.visibility=v2-v1<18?'hidden':'visible'
+  const text=v2-v1<38?'’'+block.title.slice(-2):block.title
+  if(label.textContent!==text)label.textContent=text
   label.style.left=px((v1+v2)*.5-at)
  }
  for(const el of $$('.drawhint'))el.style.left=px(x+10)
 }
 function render(fit=false,centre=null){
- if(drag?.order)drop(true)
+ if(drag?.order||drag?.column)drop(true)
  hideTip();stats()
  const active=document.activeElement
  const rename=active.matches('.nameEdit')?{id:active.closest('[data-id]').dataset.id,value:active.value,start:active.selectionStart,end:active.selectionEnd}:null
@@ -892,16 +1096,16 @@ function render(fit=false,centre=null){
  const prev=active.matches('input,select')&&active.closest('#newRow,.insertTools')?[active.id?('#'+active.id):'#newRow .picEdit',active.selectionStart,active.selectionEnd]:null
  const oldX=scr.scrollLeft,oldY=scr.scrollTop
  const aim=centre??(scale?(scale.first+(oldX+scale.usable/2)/scale.cw):today)
- table.className=view+(compact?' compact':'');table.style.removeProperty('--full')
+ table.className=view+(compact?' compact':'')
+ table.removeAttribute('style');delete table.dataset.columns
  if(view==='timeline')setupScale()
  table.innerHTML=view==='milestones'?milestoneView():schedule()
+ initColumns()
  foot()
  if(view==='timeline'){
-  const {lo,cw,first,usable}=scale
-  const start=zoom==='fit'&&usable/cw>=(scale.hi-lo)?lo:Math.min(Math.max(today-Math.floor(usable/cw/3),lo),Math.max(lo,scale.hi-Math.floor(usable/cw)+1))
-  const dest=fit&&centre==null?(start-first)*cw:(aim-first)*cw-usable/2
-  const step=(zoom==='quarter'?3:1)*cw
-  scr.scrollLeft=fit||centre!==null?Math.round(dest/step)*step:dest
+  const {cw,first,end,usable}=scale
+  const initial=zoom==='fit'||today<first||today>end?0:Math.max(0,today-first-Math.floor(usable/cw/3))*cw
+  scr.scrollLeft=fit&&centre==null?initial:(aim-first)*cw-usable/2
  }else scr.scrollLeft=fit?0:oldX
  scr.scrollTop=oldY
  if(rename){
@@ -918,7 +1122,7 @@ let anim
 scr.addEventListener('scroll',()=>{
  if(!drag){closeMenu();hideTip()}
  const x=scr.scrollLeft
- scr.classList.toggle('panned',view==='timeline'&&scale&&x>(scale.lo-scale.first)*scale.cw+3)
+ scr.classList.toggle('panned',view==='timeline'&&x>3)
  cancelAnimationFrame(anim);anim=requestAnimationFrame(moveLabels)
 })
 function studio(v){
@@ -1281,6 +1485,8 @@ function finishOrder(a,cancel){
 
 function grab(ev){
  if(ev.button!==0||drag)return
+ const grip=ev.target.closest('[data-column]')
+ if(grip)return startResize(ev,grip)
  const handle=ev.target.closest('[data-order]')
  if(handle)return startOrder(ev,handle)
  if(view!=='timeline')return
@@ -1304,6 +1510,7 @@ function grab(ev){
 }
 function motion(ev){
  if(!drag||drag.id!==ev.pointerId)return
+ if(drag.column)return sizeMotion(ev)
  if(drag.order)return orderMotion(ev)
  const a=drag,t=a.t,dx=ev.clientX-a.start+scr.scrollLeft-a.scroll
  if(!a.moved&&Math.abs(dx)<3&&!a.drawing)return
@@ -1336,6 +1543,7 @@ function drop(cancel=false){
  clearInterval(a.auto)
  if(a.track.hasPointerCapture(a.id))a.track.releasePointerCapture(a.id)
  document.body.classList.remove('dragging','resize');hideTip()
+ if(a.column)return endResize(a,cancel)
  if(a.order)return finishOrder(a,cancel)
  if(cancel){render();return}
  if(!a.moved&&!a.drawing){if(t===draft)$('#newName').focus({preventScroll:true});else editTask(t.id);return}
@@ -1347,9 +1555,10 @@ document.addEventListener('pointermove',motion)
 document.addEventListener('pointerup',e=>{
  if(drag?.id!==e.pointerId)return
  if(drag.order&&drag.moved)orderMotion(e)
+ if(drag.column&&drag.moved)sizeMotion(e)
  drop()
 })
-table.addEventListener('lostpointercapture',e=>{if(drag?.order&&drag.id===e.pointerId)drop(true)})
+table.addEventListener('lostpointercapture',e=>{if((drag?.order||drag?.column)&&drag.id===e.pointerId)drop(true)})
 document.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)drop(true)})
 window.addEventListener('blur',()=>drop(true))
 table.onpointermove=e=>{
@@ -1361,6 +1570,7 @@ table.onpointermove=e=>{
 }
 table.onpointerleave=hideTip
 table.onkeydown=e=>{
+ if(e.target.dataset.column)return columnKeys(e,e.target)
  const order=e.target.dataset.order
  if(order&&e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
   e.preventDefault()
@@ -1591,8 +1801,7 @@ function workbook(){
  const row=(i,cells,h=23)=>`<row r="${i}" ht="${h}" customHeight="1">${cells.join('')}</row>`
  const cols=arr=>'<cols>'+arr.map((v,i)=>`<col min="${i+1}" max="${i+1}" width="${v}" customWidth="1"/>`).join('')+'</cols>'
  const sheet=(txt,x,y,widths,extra='')=>xHead+`<worksheet xmlns="${ns}"><sheetViews><sheetView workbookViewId="0"><pane xSplit="${x}" ySplit="${y}" topLeftCell="${col(x+1)+(y+1)}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>${cols(widths)}<sheetData>${txt}</sheetData>${extra}</worksheet>`
- const dates=plan.tasks.flatMap(t=>[t.s,t.e]).filter(Number.isInteger)
- let lo=dates.length?Math.min(...dates):today,hi=dates.length?Math.max(...dates):today+11
+ const {first:lo,end:hi}=projectRange()
  const span=hi-lo<240?hi-lo+1:0
  const labels=['Action','PIC(s)','Urgency','Status','Start','Finish',...Array.from({length:span},(_,i)=>serial(lo+i)),'Details','Remarks','Timing basis','Evidence','Task ID','Source row']
  let main=row(1,[cell('A1',plan.name,1),cell('B1',plan.brand,1),cell('C1',plan.version,1)],29)+row(2,[cell('A2','Start and finish are inclusive months. Dates are editable.',2)])+row(3,[cell('A3','Status controls the colour of each monthly bar.',2)])+row(5,labels.map((l,i)=>cell(col(i+1)+'5',l,typeof l==='number'?4:1)),30)
@@ -1739,6 +1948,7 @@ function help(){
  <p><strong>Add a task</strong><br>Add task opens a row at the bottom. Use a workstream’s + to add within that section. Fill in the row and press Enter to save, or Escape to cancel. Leave the dates blank to schedule it later.</p>
  <p><strong>Change several dates</strong><br>Use Shift dates to choose the tasks. Completed tasks are excluded by default. Linked milestones follow task finish dates. Other tasks keep their own dates.</p>
  <p><strong>Reorder rows</strong><br>Drag the six dots beside a task or workstream in the timeline or task list. Drop a task on a workstream heading to put it first. Click the dots for move options, or focus them and use Alt + Up or Down. Reordering preserves dates and linked milestones.</p>
+ <p><strong>Resize columns</strong><br>Drag a header divider or focus it and use the left and right arrow keys. Dragging a calendar divider scales all months together. Double-click a divider to reset it. Widths are remembered in this browser for each view.</p>
  <p><strong>Row height</strong><br>Use Compact rows in the toolbar to switch between compact and standard spacing. The settings button beside it opens Plan settings.</p>
  <div class="hotkey">Search <kbd>/</kbd></div><div class="hotkey">Undo or redo <span><kbd>Ctrl Z</kbd> <kbd>Ctrl Y</kbd></span></div>
  <div class="hotkey">Focus mode <kbd>F</kbd></div><div class="hotkey">Cancel a drag <kbd>Esc</kbd></div>
@@ -1747,6 +1957,7 @@ function help(){
 function settings(){
  forms('settingsForm','Plan settings','settings',`<label>Project<input id="brandIn" maxlength="42" required value="${esc(plan.brand)}"></label><label>Schedule title<input id="nameIn" maxlength="80" required value="${esc(plan.name)}"></label>
  <div class="box"><strong>${esc($("#storage span").textContent)}</strong><p class="sub">Changes save to the private site. Open it on another device to see the latest saved plan. Your original workbook stays unchanged.</p><p class="sub">Last saved · ${esc(lastSaved())}</p><span class="sub">Source · ${esc(plan.source)}</span></div>
+ <button type="button" id="resetWidths" class="btn">Reset column widths</button>
  <button type="button" id="reset" class="btn danger">Restore initial plan</button>`,'Save changes',()=>{
   let a=$('#brandIn').value.trim(),b=$('#nameIn').value.trim();if(!a||!b)throw Error('Enter both names.')
   dismiss();change('Plan updated',()=>{plan.brand=a;plan.name=b})
@@ -1805,9 +2016,20 @@ $('#foot').onclick=e=>{
 $('#prev').onclick=()=>scr.scrollBy({left:-scale.cw*(zoom==='quarter'?6:3),behavior:'smooth'})
 $('#next').onclick=()=>scr.scrollBy({left:scale.cw*(zoom==='quarter'?6:3),behavior:'smooth'})
 $('#today').onclick=()=>scr.scrollTo({left:(today+.5-scale.first)*scale.cw-scale.usable/2,behavior:'smooth'})
-$('#zoom').onclick=()=>popup($('#zoom'),Object.entries(zoomLabel).map(([k,v])=>item(k,v,'',k===zoom)).join(''),v=>{const mid=scale.first+(scr.scrollLeft+scale.usable/2)/scale.cw;zoom=v;render(v==='fit',v==='fit'?null:mid)})
+$('#zoom').onclick=()=>popup($('#zoom'),Object.entries(zoomLabel).map(([k,v])=>item(k,v,'',k===zoom&&!layout.values[k])).join(''),v=>{
+ const mid=scale.first+(scr.scrollLeft+scale.usable/2)/scale.cw
+ delete layout.values[v];storeLayout()
+ zoom=v;render(v==='fit',v==='fit'?null:mid)
+})
 $('#open').onclick=()=>$('#file').click()
 $('#export').onclick=()=>popup($('#export'),item('xlsx','Excel schedule',icon('table'),false,'Tasks and milestones in a new workbook')+item('json','Plan backup',icon('file'),false,'Reopen the full plan with Import')+item('csv','Task list',icon('list'),false,'All tasks as a CSV file'),v=>download(v),true)
+dialog.addEventListener('click',e=>{
+ if(e.target.id==='resetWidths'){
+  resetWidths()
+  e.target.textContent='Column widths reset'
+  e.target.disabled=true
+ }
+})
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-clear]');if(!b)return
  if(b.dataset.clear==='all')clearFilters();else filt[b.dataset.clear]=''
