@@ -75,7 +75,6 @@ button.accent:hover:not(:disabled){background:#2649ca;border-color:#2649ca}
 .dateCell{flex:none;width:var(--date);border-left:1px solid var(--rule);height:100%;display:grid;place-items:center}
 .dateCell button,.dt{font-size:.875rem;color:#455571;letter-spacing:-.15px;font-variant-numeric:tabular-nums;width:100%;height:100%;font-weight:400}
 .dateCell button:hover:not(:disabled){background:#e8efff;color:#1d42b8}
-.dateCell button.changed{color:#234ed0;font-weight:600;background:#eff4ff}
 .dateCell button.missing{color:#98a3b7}
 .thead{background:#f8f9fc;position:sticky;top:0;height:var(--head);z-index:8;box-shadow:0 1px 0 #d7deea;font-weight:600;border:none;color:#495973}
 .thead .freeze,.thead .dateCell{font-size:.86rem}
@@ -122,7 +121,7 @@ button.accent:hover:not(:disabled){background:#2649ca;border-color:#2649ca}
 .bar.drag,.bar.drag:hover{cursor:grabbing;box-shadow:0 2px 6px #0d286328,0 0 0 2px #315ae04a}
 .timeline.draw{cursor:crosshair;touch-action:pan-y}
 .drawhint{height:24px;position:absolute;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px;color:#687997;font-size:.8rem;padding:0 8px;border-radius:5px;background:#f4f7ff;border:1px dashed #abbde5;pointer-events:none;z-index:2}
-.draw:hover .drawhint{visibility:hidden}.base{position:absolute;bottom:3px;height:3px;border-radius:5px;background:#9ca8bf;z-index:2;pointer-events:none}
+.draw:hover .drawhint{visibility:hidden}
 .dragging,.dragging *{user-select:none!important;cursor:grabbing!important}.dragging .bar{pointer-events:none}
 .dragging.resize,.dragging.resize *{cursor:ew-resize!important}
 .editing .dateCell button{color:#244ed9;font-weight:650}
@@ -214,7 +213,7 @@ kbd{display:inline-block}.hotkey{display:flex;gap:9px;align-items:center;justify
  :root{--task:247px;--date:63px;--pad:12px}
 }
 @media(max-width:810px){
- .dateCell button{font-size:.82rem}.mainHead,#counts{gap:9px}#storage,.headTools>.separator,#expand,#filter span,#options+.separator{display:none}
+ .dateCell button{font-size:.82rem}.mainHead,#counts{gap:9px}#storage,.headTools>.separator,#filter span,#options+.separator{display:none}
  .toolbar{min-height:54px;gap:2px;padding:8px}.toolbar .tool{padding:0 6px}.toolbar .square{width:30px}.moveControls .square{width:26px;min-width:25px}.search{width:145px}
  .nameCell{padding:0 7px;gap:4px}nav button{font-size:.88rem}
  .group .freeze{padding:0 6px}.groupTools button:first-child{display:none}
@@ -249,7 +248,7 @@ kbd{display:inline-block}.hotkey{display:flex;gap:9px;align-items:center;justify
  .listrow{grid-template-columns:min(43vw,205px) 142px 99px 121px 79px 79px 84px}.list{min-width:842px!important}
 }
 @media(max-height:720px) and (min-width:701px){.mainHead{height:52px}#project{min-height:88px;padding:12px 0}.toolbar{min-height:52px;padding:8px 13px}:root{--row:36px;--head:58px}main{padding-bottom:10px}}
-#changed:disabled{opacity:1} .row .freeze{z-index:5} .statusDot{width:9px;height:9px} .drawhint{white-space:nowrap} .row.group .freeze{overflow:hidden}.row.group .groupName{overflow:hidden} .row .nameCell{min-height:0}#scroller{scrollbar-gutter:stable} .month.now:after{bottom:1px}
+.row .freeze{z-index:5} .statusDot{width:9px;height:9px} .drawhint{white-space:nowrap} .row.group .freeze{overflow:hidden}.row.group .groupName{overflow:hidden} .row .nameCell{min-height:0}#scroller{scrollbar-gutter:stable} .month.now:after{bottom:1px}
 .cal .year{position:absolute;display:flex;align-items:center;overflow:hidden}.cal .year span{position:absolute;transform:translateX(-50%)}
 .cal .month.closing:after{left:var(--mark,50%)}
 .row .summary{pointer-events:auto;cursor:pointer;border-radius:2px 2px 0 0}
@@ -398,6 +397,39 @@ kbd{display:inline-block}.hotkey{display:flex;gap:9px;align-items:center;justify
  #table .nameEdit{font-size:.81rem;padding:2px 4px}
  .nameCell .detailsBtn{width:23px}
 }
+/* These settings only change the current view. */
+#compactRows{padding:0 10px;gap:9px}
+#compactRows .ico{display:none}
+#compactRows .switchTrack{display:flex;align-items:center;width:29px;height:17px;padding:2px;border-radius:10px;background:#94a1b6}
+#compactRows .switchTrack::before{content:"";width:13px;height:13px;border-radius:50%;background:white;box-shadow:0 1px 2px #1d335337}
+#compactRows[aria-pressed="true"] .switchTrack{background:var(--blue);justify-content:flex-end}
+#expand[aria-pressed="true"]{background:var(--glow);color:var(--blue)}
+.milestones.compact .mline:not(.thead){height:36px}
+@media(max-width:1060px){
+ #compactRows{height:34px;width:33px;padding:0}
+ #compactRows .ico{display:block}
+ #compactRows span,#compactRows .switchTrack{display:none}
+ #compactRows[aria-pressed="true"]{color:var(--blue);background:var(--glow);border-color:#b5c8f7}
+}
+@media(max-width:980px){
+ #table.timeline.compact .row[data-id]:not(#newRow){height:51px}
+ #table.timeline.compact .ttl{-webkit-line-clamp:1}
+}
+@media(max-width:810px){
+ #compactRows{width:30px;height:32px}
+ .toolbar .search{min-width:90px}
+}
+@media(max-width:700px){
+ #table.timeline.compact .row[data-id]:not(#newRow){height:85px}
+ #table.timeline.compact .row[data-id]:not(#newRow) .freeze{grid-template-rows:1fr 19px 19px 19px}
+ #table.timeline.compact .bar{height:21px}
+ .toolbar .search{min-width:64px}
+}
+@media(max-width:355px){
+ .toolbar{gap:2px;padding:6px 4px}
+ .toolbar .tool,.toolbar .square,#compactRows{width:27px}
+ .toolbar .search{margin-right:0;min-width:57px}
+}
 </style>
 </head><body>
 <header class="mainHead" inert>
@@ -439,8 +471,9 @@ kbd{display:inline-block}.hotkey{display:flex;gap:9px;align-items:center;justify
     <div class="moveControls"><button class="square" id="prev" title="Earlier months" aria-label="Earlier months"><i data-ic="left"></i></button><button id="today" title="Go to current month">Today</button><button class="square" id="next" title="Later months" aria-label="Later months"><i data-ic="right"></i></button></div>
     <button id="zoom" class="btn"><i data-ic="calendar"></i><span>Fit project</span><i data-ic="down"></i></button>
    </div>
-   <button id="options" class="square" aria-label="Display options" title="Display options"><i data-ic="settings"></i></button>
-   <button id="expand" class="square" aria-label="Focus mode" title="Focus mode (F)"><i data-ic="expand"></i></button>
+   <button id="compactRows" class="btn" aria-label="Compact rows" aria-pressed="true" title="Switch to standard rows"><i data-ic="density"></i><span>Compact rows</span><span class="switchTrack" aria-hidden="true"></span></button>
+   <button id="options" class="square" aria-label="Plan settings" title="Plan settings"><i data-ic="settings"></i></button>
+   <button id="expand" class="square" aria-label="Focus mode" aria-pressed="false" title="Focus mode (F)"><i data-ic="expand"></i></button>
   </div>
   <div id="filters" hidden></div>
   <div id="scroller" tabindex="0" aria-label="Schedule rows">
@@ -461,6 +494,7 @@ kbd{display:inline-block}.hotkey{display:flex;gap:9px;align-items:center;justify
 
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const paths={
+density:"M4 4h16M4 9h16M4 14h16M4 19h16",
 details:"M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM14 4v16M6.5 9h4M6.5 13h2.5",
 chart:"M3 4v16h18 M7 6h6 M10 11h10 M6 16h9",
 list:"M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3",
@@ -517,7 +551,6 @@ const uid=()=>Math.random().toString(36).slice(2,11)+Date.now().toString(36)
 
 const group=id=>plan.groups.find(g=>g.id===id), task=id=>plan.tasks.find(t=>t.id===id), mil=id=>plan.milestones.find(m=>m.id===id)
 const md=m=>m?(m.task?task(m.task)?.e??null:m.e):null, closeDate=()=>md(mil(plan.close))
-const diff=t=>t.s!==t.base[0]||t.e!==t.base[1]
 const emptyFilter=()=>({status:'',g:'',level:'',owner:'',when:''})
 function valid(p) {
  const fail=()=>{throw Error('This file is not a supported schedule. Choose a saved plan or a workbook with a Detailed Gantt sheet.')}
@@ -533,7 +566,7 @@ function valid(p) {
  return p
 }
 let plan=null
-let view='timeline',search='',filt=emptyFilter(),folded=new Set(),zoom='fit',draft=null,baseline=false,compact=false,focus=false,historyBack=[],historyFw=[],scale,filtered=[],drag=null
+let view='timeline',search='',filt=emptyFilter(),folded=new Set(),zoom='fit',draft=null,compact=true,focus=false,historyBack=[],historyFw=[],scale,filtered=[],drag=null
 const scr=$('#scroller'),table=$('#table'),menu=$('#menu'),tip=$('#tip'),dialog=$('#dialog'),toast=$('#toast')
 let timer
 function notify(msg,action,cb){
@@ -664,7 +697,7 @@ function clearFilters(){
 }
 function accepts(t){
  if(filt.g&&t.g!==filt.g||filt.status&&t.status!==filt.status||filt.level&&t.level!==filt.level||filt.owner&&t.owner!==filt.owner)return false
- if(filt.when==='Undated'&&t.s!=null||filt.when==='Changed'&&!diff(t)||filt.when==='Dated'&&t.s==null)return false
+ if(filt.when==='Undated'&&t.s!=null||filt.when==='Dated'&&t.s==null)return false
  return !search||[t.name,group(t.g)?.name,t.owner,t.status,t.level,t.refs,t.note,t.details].join(' ').toLowerCase().includes(search)
 }
 function matches(m){return !search||[m.name,task(m.task)?.name,task(m.task)?.owner].join(' ').toLowerCase().includes(search)}
@@ -701,7 +734,7 @@ function setupScale(){
  const temp=document.createElement('div');temp.style.cssText='position:absolute;width:var(--left);height:0;visibility:hidden';table.append(temp)
  const left=temp.offsetWidth;temp.remove()
  const usable=Math.max(85,scr.clientWidth-left)
- const dates=[...plan.tasks.flatMap(t=>[t.s,t.e,...(baseline?t.base:[])]),...plan.milestones.map(md),draft?.s,draft?.e].filter(Number.isInteger)
+ const dates=[...plan.tasks.flatMap(t=>[t.s,t.e]),...plan.milestones.map(md),draft?.s,draft?.e].filter(Number.isInteger)
  let lo=dates.length?Math.min(...dates):today,hi=dates.length?Math.max(...dates):today+9
  if(hi-lo<8)hi=lo+8
  const cw=zoom==='month'?Math.max(92,usable/12):zoom==='quarter'?Math.max(20,usable/30):Math.max(21,usable/(hi-lo+1))
@@ -731,11 +764,10 @@ function calendar(){
  }
  return {header,lines,guides}
 }
-const dateBtn=(t,side)=>`<div class="dateCell"><button data-date="${side}" class="${t[side]==null?'missing':t.base[side==='s'?0:1]!==t[side]?'changed':''}" title="Edit ${side==='s'?'start':'finish'} month" aria-label="${side==='s'?'Start':'Finish'} month for ${esc(t.name)}">${t===draft&&t[side]==null?(side==='s'?'Start':'Finish'):fmt(t[side])}</button></div>`
+const dateBtn=(t,side)=>`<div class="dateCell"><button data-date="${side}" class="${t[side]==null?'missing':''}" title="Edit ${side==='s'?'start':'finish'} month" aria-label="${side==='s'?'Start':'Finish'} month for ${esc(t.name)}">${t===draft&&t[side]==null?(side==='s'?'Start':'Finish'):fmt(t[side])}</button></div>`
 function bar(t){
  if(t.s==null)return `<span class="drawhint">${icon('plus')} Set dates</span>`
  let s=''
- if(baseline&&t.base[0]!=null)s=`<span class="base" style="${pos(...t.base)}"></span>`
  s+=`<div tabindex="0" role="button" class="bar" data-bar="${t.id}" aria-label="${esc(t.name)}, ${rangeText(t.s,t.e)}. Drag to move or press Enter to edit" style="${styleOf(t.status)};${pos(t.s,t.e)}"><span class="handle start" data-edge="s"></span>${t.status==='Complete'?icon('check'):''}<span class="handle end" data-edge="e"></span></div>`
 
  return s
@@ -811,12 +843,11 @@ function milestoneView(){
  return h+(a.length?'':empty())
 }
 function foot(){
- const date=closeDate(),count=plan.tasks.filter(diff).length
+ const date=closeDate()
  let h=view==='timeline'?`<span class="line hint">${icon('cursor')} Drag bars to move <b>·</b> Drag edges to resize</span>`:view==='list'?'<span class="line hint">Click a name to rename it · Use the button beside it for details</span>':'<span class="line hint">Linked dates follow the task finish month</span>'
- if(view==='timeline'||view==='list')h+=`<button id="changed" class="line" title="Show only tasks with changed dates">${count?count+' date change'+(count>1?'s':''):filtered.length+' tasks in view'}</button>`
+ if(view==='timeline'||view==='list')h+=`<span class="line">${filtered.length} ${filtered.length===1?'task':'tasks'} in view</span>`
  if(mil(plan.close))h+=`<button data-me="${plan.close}" class="line" title="Edit closing milestone"><b class="marker"></b> Working close <strong>${stamp(date)}</strong></button>`
  $('#foot').innerHTML=h
- $('#changed')?.toggleAttribute('disabled',!count)
 }
 function moveLabels(){
  if(view!=='timeline')return
@@ -934,7 +965,7 @@ function options(a,selected){
 }
 const optGroups=()=>plan.groups.map(g=>[g.id,g.name])
 function showFilter(){
- const a=[['g','Workstream',optGroups()],['status','Status',statusList],['owner','PICs',[...new Set(plan.tasks.map(t=>t.owner).filter(Boolean))].sort()],['level','Urgency',levels],['when','Dates',[['Dated','Scheduled'],['Undated','Unscheduled'],['Changed','Changed from baseline']]]]
+ const a=[['g','Workstream',optGroups()],['status','Status',statusList],['owner','PICs',[...new Set(plan.tasks.map(t=>t.owner).filter(Boolean))].sort()],['level','Urgency',levels],['when','Dates',[['Dated','Scheduled'],['Undated','Unscheduled']]]]
  const html=`<div class="filterBox"><div class="between"><strong>Filter tasks</strong><button class="link" data-pick="reset">Clear all</button></div>${a.map(([k,l,arr])=>`<label>${l}<select id="f${k}">${options([['','All'],...arr],filt[k])}</select></label>`).join('')}<button class="btn accent" data-pick="apply">Apply filters</button></div>`
  let buf={...filt}
  popup($('#filter'),html,val=>{
@@ -1156,7 +1187,7 @@ table.onpointermove=e=>{
  const b=e.target.closest('[data-bar]')
  if(!b){hideTip();return}
  const t=workingTask(b.dataset.bar)
- showTip(`<b>${esc(t.name)}</b><small>${rangeText(t.s,t.e)} · ${t.e-t.s+1} mo</small><small>${esc([t.owner,t.status,t.level].filter(Boolean).join(' · '))}</small>${diff(t)?'<small>Baseline · '+rangeText(...t.base)+'</small>':''}`,e.clientX,e.clientY)
+ showTip(`<b>${esc(t.name)}</b><small>${rangeText(t.s,t.e)} · ${t.e-t.s+1} mo</small><small>${esc([t.owner,t.status,t.level].filter(Boolean).join(' · '))}</small>`,e.clientX,e.clientY)
 }
 table.onpointerleave=hideTip
 table.onkeydown=e=>{
@@ -1231,7 +1262,6 @@ function editTask(id){
  <div class="box"><div class="between"><strong>Schedule</strong><label class="switch"><input id="undated" type="checkbox" ${t.s==null?'checked':''}> Unscheduled</label></div>
  <div id="dateFields"><div class="pair">${monthInput('from','Start',t.s)}${monthInput('to','Finish',t.e)}</div>
  <div class="between"><span class="sub" id="length"></span><div class="df"><button type="button" class="step" data-step="-1">−1 month</button><button type="button" class="step" data-step="1">+1 month</button></div></div></div>
- <div class="sub">Baseline · ${rangeText(...t.base)}</div>
  ${links.map(m=>`<div class="sub msLabel">${icon('diamond')} ${esc(m.name)} <b id="when${m.id}"></b></div>`).join('')}
  </div>
  <label>PICs<input id="tOwner" maxlength="250" type="text" list="owners" autocomplete="off" value="${esc(t.owner)}" placeholder="Person or team"><datalist id="owners">${options([...new Set(plan.tasks.map(t=>t.owner).filter(Boolean))])}</datalist></label>
@@ -1383,25 +1413,25 @@ function workbook(){
  const dates=plan.tasks.flatMap(t=>[t.s,t.e]).filter(Number.isInteger)
  let lo=dates.length?Math.min(...dates):today,hi=dates.length?Math.max(...dates):today+11
  const span=hi-lo<240?hi-lo+1:0
- const labels=['Action','PIC(s)','Urgency','Status','Start','Finish',...Array.from({length:span},(_,i)=>serial(lo+i)),'Details','Remarks','Timing basis','Evidence','Baseline start','Baseline finish','Task ID','Source row']
+ const labels=['Action','PIC(s)','Urgency','Status','Start','Finish',...Array.from({length:span},(_,i)=>serial(lo+i)),'Details','Remarks','Timing basis','Evidence','Task ID','Source row']
  let main=row(1,[cell('A1',plan.name,1),cell('B1',plan.brand,1),cell('C1',plan.version,1)],29)+row(2,[cell('A2','Start and finish are inclusive months. Dates are editable.',2)])+row(3,[cell('A3','Status controls the colour of each monthly bar.',2)])+row(5,labels.map((l,i)=>cell(col(i+1)+'5',l,typeof l==='number'?4:1)),30)
  let r=5,links={}
  for(const g of plan.groups){
   r++;main+=row(r,labels.map((_,i)=>cell(col(i+1)+r,i?null:g.name,2)),27)
   for(const t of plan.tasks.filter(t=>t.g===g.id)){
    r++;links[t.id]=r
-   const vals=[t.name,t.owner,t.level,t.status,serial(t.s),serial(t.e),...Array(span).fill(null),t.details||'',t.note||'',t.basis||'',t.refs||'',serial(t.base[0]),serial(t.base[1]),t.id,t.row||'']
-   main+=row(r,vals.map((v,j)=>cell(col(j+1)+r,v,[4,5,span+10,span+11].includes(j)?3:0)),Math.max(35,Math.min(88,16*Math.ceil(t.name.length/48))))
+   const vals=[t.name,t.owner,t.level,t.status,serial(t.s),serial(t.e),...Array(span).fill(null),t.details||'',t.note||'',t.basis||'',t.refs||'',t.id,t.row||'']
+   main+=row(r,vals.map((v,j)=>cell(col(j+1)+r,v,[4,5].includes(j)?3:0)),Math.max(35,Math.min(88,16*Math.ceil(t.name.length/48))))
   }
  }
  const cf=!span?'':`<conditionalFormatting sqref="G6:${col(6+span)+r}">${statusList.map((s,k)=>`<cfRule type="expression" dxfId="${k}" priority="${k+1}"><formula>AND(ISNUMBER($E6),G$5&gt;=$E6,G$5&lt;=$F6,$D6="${s}")</formula></cfRule>`).join('')}</conditionalFormatting>`
- const gsheet=sheet(main,6,5,[56,24,13,17,14,14,...Array(span).fill(11),60,60,30,27,16,16,24,14],cf)
- let ms=row(1,['Milestone','Target month','Linked task','Task ID','Working close','Baseline'].map((v,j)=>cell(col(j+1)+'1',v,1)))
+ const gsheet=sheet(main,6,5,[56,24,13,17,14,14,...Array(span).fill(11),60,60,30,27,24,14],cf)
+ let ms=row(1,['Milestone','Target month','Linked task','Task ID','Working close'].map((v,j)=>cell(col(j+1)+'1',v,1)))
  plan.milestones.forEach((m,j)=>{
   const n=j+2,ref=m.task?`'Detailed Gantt'!F${links[m.task]}`:''
-  ms+=row(n,[cell('A'+n,m.name),cell('B'+n,serial(md(m)),3,ref?`IF(ISNUMBER(${ref}),${ref},"")`:''),cell('C'+n,task(m.task)?.name||''),cell('D'+n,m.task),cell('E'+n,m.id===plan.close?'Yes':''),cell('F'+n,serial(m.base),3)],35)
+  ms+=row(n,[cell('A'+n,m.name),cell('B'+n,serial(md(m)),3,ref?`IF(ISNUMBER(${ref}),${ref},"")`:''),cell('C'+n,task(m.task)?.name||''),cell('D'+n,m.task),cell('E'+n,m.id===plan.close?'Yes':'')],35)
  })
- const msheet=sheet(ms,1,1,[47,17,55,24,19,17])
+ const msheet=sheet(ms,1,1,[47,17,55,24,19])
  const rel=(ar)=>xHead+'<Relationships xmlns="'+rp+'">'+ar.map(([t,g],i)=>`<Relationship Id="rId${i+1}" Type="${rn}/${t}" Target="${g}"/>`).join('')+'</Relationships>'
  return zipEntries({
  '[Content_Types].xml':xHead+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+['workbook.xml','styles.xml','worksheets/sheet1.xml','worksheets/sheet2.xml'].map((n,i)=>`<Override PartName="/xl/${n}" ContentType="${type}${['sheet','styles','worksheet','worksheet'][i]}.main+xml"/>`.replace('styles.main+xml','styles+xml').replace('worksheet.main+xml','worksheet+xml')).join('')+'</Types>',
@@ -1415,7 +1445,7 @@ function download(kind){
  if(kind==='xlsx')b=workbook()
  if(kind==='json')b=new Blob([JSON.stringify(plan,null,2)],{type:'application/json'})
  if(kind==='csv'){
-  const rows=[['Workstream','Task','PICs','Urgency','Status','Start','Finish','Baseline start','Baseline finish','Details','Notes','Timing basis','Evidence'],...plan.tasks.map(t=>[group(t.g).name,t.name,t.owner,t.level,t.status,iso(t.s),iso(t.e),...t.base.map(iso),t.details,t.note,t.basis,t.refs])]
+  const rows=[['Workstream','Task','PICs','Urgency','Status','Start','Finish','Details','Notes','Timing basis','Evidence'],...plan.tasks.map(t=>[group(t.g).name,t.name,t.owner,t.level,t.status,iso(t.s),iso(t.e),t.details,t.note,t.basis,t.refs])]
   b=new Blob(['\ufeff',rows.map(row=>row.map(v=>{let a=String(v??'');if(/^\s*[=+\-@]/.test(a))a="'"+a;return '"'+a.replaceAll('"','""')+'"'}).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
  }
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(plan.brand+' - '+plan.name).replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,115)+'.'+kind
@@ -1493,12 +1523,12 @@ async function readWorkbook(file){
   const s=fromXl(r.E),e=fromXl(r.F)
   if((s==null)!==(e==null)||s>e)bad('Check the dates in row '+r.num+'. A task needs both dates or neither.')
   const details=[r[label('Details')],r[label('Sub-item')]].filter(Boolean).join('\n\n')
-  p.tasks.push({id:r[label('Task ID')]||'t'+r.num,row:own?Number(r[label('Source row')])||'':r.num,g:g.id,name:r.A,owner:r.B||'',level:r.C||'High',status:r.D||'Open',s,e,base:own?[fromXl(r[label('Baseline start')]),fromXl(r[label('Baseline finish')])]:[s,e],details,note:r[label('Remarks')]||'',basis:r[label('Timing basis')]||'',refs:r[label('Evidence')]||''})
+  p.tasks.push({id:r[label('Task ID')]||'t'+r.num,row:own?Number(r[label('Source row')])||'':r.num,g:g.id,name:r.A,owner:r.B||'',level:r.C||'High',status:r.D||'Open',s,e,base:own&&label('Baseline start')&&label('Baseline finish')?[fromXl(r[label('Baseline start')]),fromXl(r[label('Baseline finish')])]:[s,e],details,note:r[label('Remarks')]||'',basis:r[label('Timing basis')]||'',refs:r[label('Evidence')]||''})
  }
  if(own&&sheets.has('Milestones')){
   for(const r of await rows('Milestones')){
    if(r.num<2||!r.A)continue
-   const m={name:r.A,id:'m'+r.num,task:r.D||'',e:fromXl(r.B),base:fromXl(r.F)}
+   const m={name:r.A,id:'m'+r.num,task:r.D||'',e:fromXl(r.B),base:fromXl(r.F??r.B)}
    p.milestones.push(m);if(r.E==='Yes')p.close=m.id
   }
  }else if(sheets.has('Gantt Overview')){
@@ -1527,7 +1557,7 @@ function help(){
  <p><strong>Schedule a task</strong><br>Click a task name to rename it. Press Enter or click away to save, or Escape to cancel. Open task details with the button beside the name or by clicking the timeline bar. You can also click a date cell or draw a bar on an empty row. Click PICs, Urgency or Status to edit that cell.</p>
  <p><strong>Add a task</strong><br>Add task opens a row at the bottom. Use a workstream’s + to add within that section. Fill in the row and press Enter to save, or Escape to cancel. Leave the dates blank to schedule it later.</p>
  <p><strong>Change several dates</strong><br>Use Shift dates to choose the tasks. Completed tasks are excluded by default. Linked milestones follow task finish dates. Other tasks keep their own dates.</p>
- <p><strong>Compare dates</strong><br>In Display options, show baseline bars to see the original plan. Blue dates have changed. Export a plan backup to keep a copy outside this browser.</p>
+ <p><strong>Row height</strong><br>Use Compact rows in the toolbar to switch between compact and standard spacing. The settings button beside it opens Plan settings.</p>
  <div class="hotkey">Search <kbd>/</kbd></div><div class="hotkey">Undo or redo <span><kbd>Ctrl Z</kbd> <kbd>Ctrl Y</kbd></span></div>
  <div class="hotkey">Focus mode <kbd>F</kbd></div><div class="hotkey">Cancel a drag <kbd>Esc</kbd></div>
  <p class="sub">With a bar focused, use Left or Right to move it. Hold Shift to change its finish.</p>`)
@@ -1535,12 +1565,10 @@ function help(){
 function settings(){
  forms('settingsForm','Plan settings','settings',`<label>Project<input id="brandIn" maxlength="42" required value="${esc(plan.brand)}"></label><label>Schedule title<input id="nameIn" maxlength="80" required value="${esc(plan.name)}"></label>
  <div class="box"><strong>${esc($("#storage span").textContent)}</strong><p class="sub">Changes save to the private site. Open it on another device to see the latest saved plan. Your original workbook stays unchanged.</p><p class="sub">Last saved · ${esc(lastSaved())}</p><span class="sub">Source · ${esc(plan.source)}</span></div>
- <button type="button" id="saveBase" class="btn">Use current dates as baseline</button>
  <button type="button" id="reset" class="btn danger">Restore initial plan</button>`,'Save changes',()=>{
   let a=$('#brandIn').value.trim(),b=$('#nameIn').value.trim();if(!a||!b)throw Error('Enter both names.')
   dismiss();change('Plan updated',()=>{plan.brand=a;plan.name=b})
  })
- $('#saveBase').onclick=()=>confirmBox('Replace baseline?','Use the current schedule for all future date comparisons. Task dates will stay the same.','Set baseline',()=>change('Baseline updated',()=>{for(const t of plan.tasks)t.base=[t.s,t.e];for(const m of plan.milestones)m.base=md(m)}))
  $('#reset').onclick=async()=>{
   try{
    const original=valid((await onlineRequest('/api/original')).plan)
@@ -1552,17 +1580,28 @@ function loadPlan(p,title){
  draft=null;clearFilters();folded.clear();view='timeline';zoom='fit';scr.scrollTop=0
  change(title,()=>plan=p,true);render(true)
 }
-function setFocus(){focus=!focus;document.body.classList.toggle('focus',focus);$('#expand').innerHTML=icon(focus?'shrink':'expand');render(zoom==='fit')}
-function viewMenu(){
- popup($('#options'),(view==='timeline'?item('base','Show baseline',icon('chart'),baseline):'')+(view!=='milestones'?item('dense','Compact rows',icon('fold'),compact):'')+item('focus','Focus mode',icon('expand'),focus)+item('settings','Plan settings',icon('settings')),v=>{
-  if(v==='settings')return settings()
-  if(v==='focus')return setFocus()
-  if(v==='base')baseline=!baseline
-  if(v==='dense')compact=!compact
-  render(zoom==='fit')
- })
+function setFocus(){
+ focus=!focus
+ document.body.classList.toggle('focus',focus)
+ const button=$('#expand')
+ button.innerHTML=icon(focus?'shrink':'expand')
+ button.setAttribute('aria-pressed',String(focus))
+ button.title=focus?'Exit focus mode (F)':'Focus mode (F)'
+ render(zoom==='fit')
 }
-$('#options').onclick=viewMenu;$('#storage').onclick=settings;$('#help').onclick=help;$('#expand').onclick=setFocus
+function toggleDensity(){
+ const top=table.querySelector('.thead').getBoundingClientRect().bottom
+ const anchor=Array.from(table.querySelectorAll('.row:not(.thead)')).find(row=>row.getBoundingClientRect().bottom>top)
+ const offset=anchor?.getBoundingClientRect().top
+ compact=!compact
+ table.classList.toggle('compact',compact)
+ const button=$('#compactRows')
+ button.setAttribute('aria-pressed',String(compact))
+ button.title=compact?'Switch to standard rows':'Switch to compact rows'
+ if(anchor)scr.scrollTop+=anchor.getBoundingClientRect().top-offset
+}
+$('#compactRows').onclick=toggleDensity
+$('#options').onclick=settings;$('#storage').onclick=settings;$('#help').onclick=help;$('#expand').onclick=setFocus
 $('#add').onclick=()=>view==='milestones'?editMilestone():appendTask()
 $('#shift').onclick=()=>shiftDialog()
 $('#undo').onclick=()=>undo(false);$('#redo').onclick=()=>undo(true)
@@ -1580,7 +1619,6 @@ $('#counts').onclick=e=>{
 $('#foot').onclick=e=>{
  const b=e.target.closest('button');if(!b)return
  if(b.dataset.me)return editMilestone(b.dataset.me)
- if(b.id==='changed'){const off=filt.when==='Changed';clearFilters();folded.clear();filt.when=off?'':'Changed';scr.scrollTop=0;render()}
 }
 $('#prev').onclick=()=>scr.scrollBy({left:-scale.cw*(zoom==='quarter'?6:3),behavior:'smooth'})
 $('#next').onclick=()=>scr.scrollBy({left:scale.cw*(zoom==='quarter'?6:3),behavior:'smooth'})

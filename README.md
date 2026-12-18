@@ -5,7 +5,9 @@ An interactive Gantt planner with a timeline, task list and linked milestones. C
 - Edit PICs, urgency, status and dates directly in each row.
 - Drag bars to move tasks or drag their edges to adjust duration.
 - Add tasks at the bottom of the plan or inside a workstream.
-- Shift dates in bulk, compare with baseline dates and undo changes.
+- Start in compact rows and switch to standard spacing from the toolbar.
+- Open Plan settings directly from the settings button. Focus mode has its own control.
+- Shift dates in bulk and undo changes.
 - Import a compatible Excel workbook or a JSON backup. Export Excel, CSV or JSON.
 
 ## Run the local preview
