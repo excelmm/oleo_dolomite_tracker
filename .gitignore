@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.wrangler/
+.sites-runtime/
+.env*
+.dev.vars*
+*.log
+
+# Local schedules, exports and credentials
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.sqlite*
+*.db
+*.pem
+*.key
+backups/
+exports/
